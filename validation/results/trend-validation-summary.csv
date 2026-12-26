@@ -1,0 +1,9 @@
+scenario,recorded_pass,diagnostic_rows
+V17 monthly eligibility,36,0
+V17 full-month context,12,0
+V18.1 monthly baseline,108,0
+V18.2 partial date selection,5,0
+V18.3 numerical precision,0,3
+V18.4 Sao Paulo all statuses,15,0
+V18.5 all states delivered,15,0
+V18.6 Sao Paulo delivered partial dates,15,0

@@ -1,0 +1,22 @@
+suite,file,evaluate_blocks,sha256
+V01,V01 - Baseline Row Count Validation.dax,1,c5d902246feae7007b96d7da574f6982f7e44fdc7e77693c8d64366f13038d0a
+V02,V02 - Baseline Measure Validation.dax,1,b785a03b60b3e8deb242f7ad99d1f01e1e051660b5a8fef89556b3be674ee5d4
+V03,V03 - Cross-KPI Consistency Validation.dax,1,d9b5803dcb5441c6db06b9dce01737d67c1f5bad6d6e9e2241053800522f2d30
+V04,V04 - Filter Propagation Validation.dax,1,da30b2a0bb553f1c3688e4a5e9ad8e8de5f897e8881ab998cf17d6a3095509b5
+V05,V05 - Financial Reconciliation Validation.dax,1,9b53c251c6f1b2deea79906d6009785bc6c693c346b4195139a07cd833e26fcc
+V06,V06 - Time Intelligence Validation.dax,1,aff42d27013165ed8faf46784e2f5f498a7afac0ea0e03de8744377b24dfcf97
+V07,V07 - Statistical Validation.dax,1,29b1e76146c9f3a3bbb2c3a7b3d40b3e5e4f6fc2d962b171cc377eb64e8db6df
+V08,V08 - Edge Case & Data Integrity Validation.dax,1,7cf2ac1bbe2771528b5fe8d21f7638424505728d8fda07baca39be50a389449a
+V09,V09 - Business Logic Validation.dax,1,4f653d1f217a8a44708703fc5d545d8ec23c7c52edf1e605f83c212dbda4ef90
+V10,V10 - Financial Discrepancy Root Cause Analysis.dax,1,bf672916eb79d18be387cb84d9ad4162d3ce46d5d5b3958d0cae786b7236df81
+V11,V11 - Delivery Timestamp Anomaly Analysis1.dax,1,71a9ac4d2edc074b50c133e87ee18b5eaa75f1b589037331b87cc56083cea45c
+V12,V12 - Logistics Anomaly Impact Assessment.dax,1,5cd4de5790b342e2524a124f100f4d9a6719d5a711c18e607284873f749241d7
+V13,V13 - Filter Context Corrective Impact Assessment.dax,1,920cc22ed80dc82b7b30deab09a48b354943f9e2f37bf3a5ad0c21ad09f29a1a
+V14,V14 - Performance Validation.dax,5,988bb7a93034710966b5656a0205d06f69634133aa492080bb5d4b57876b26a9
+V15,V15 - Final Quality Assurance.dax,1,e97a347b1ba9ab8cb87ced52171fbebf42b2fde3905330f36e3b40b51cb5e351
+V16,V16 - Data Quality Exceptions.dax,1,b7b0db9ce8e4a1cb9b93883287dbce2ab86cf760d35ff00eb0bebd76063a89b4
+V17,V17 - Monthly Data Coverage Assessment.dax,4,2865a4359fab78f97322e12357a1fd81900fac8ab934d3bc0982a2dd8db8c025
+V18,V18 - Sales Trend Measures Validation.dax,4,40216c4a45d6a0f3cbd0916b0d7cdbd2184a558e4c1fbf15af76d81978d2e72a
+V19,V19 - Measure Metadata & Visibility.dax,2,9e36be737c8415a1f71eeb922b85fcc49ed8b0f7dc2097056f06fa9fc0b2c0ff
+V20,V20 - Column Metadata & Visibility.dax,5,e1d9a9d974f10ad86bc1be5a3cd5b69b16a1319ad485c12793e18b96dce5a6d2
+V21,V21 - Relationship Validation.dax,3,782e22875c38cd468e2db2dc8163c885895bed3d2fdc3bd48cd896adcb210d93

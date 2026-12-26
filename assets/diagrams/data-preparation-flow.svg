@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="850" viewBox="0 0 1440 850" role="img" aria-labelledby="title desc">
+<title id="title">Olist data preparation flow</title><desc id="desc">Four transaction sources are retained at their original grain. Geographic observations are deduplicated, range checked and grouped before customer and seller enrichment. Product categories are completed before a left join. DimDate is generated in DAX.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#648398"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1440" height="850" rx="0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="48" y="47" font-size="15" font-weight="700" fill="#167B75" text-anchor="start">OLIST E-COMMERCE ANALYTICS  /  DATA PREPARATION</text>
+<text x="48" y="91" font-size="36" font-weight="700" fill="#172B3A" text-anchor="start">Preserve the grain. Enrich the dimensions.</text>
+<text x="48" y="123" font-size="20" font-weight="400" fill="#506779" text-anchor="start">Power Query transformations and their effect on the loaded business tables.</text>
+<text x="48" y="164" font-size="14" font-weight="700" fill="#245A83" text-anchor="start">INPUT</text>
+<text x="417" y="164" font-size="14" font-weight="700" fill="#245A83" text-anchor="start">POWER QUERY TRANSFORMATIONS</text>
+<text x="1080" y="164" font-size="14" font-weight="700" fill="#245A83" text-anchor="start">MODEL OUTPUT</text>
+<rect x="48" y="183" width="330" height="162" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<rect x="417" y="183" width="625" height="162" rx="10" fill="#FFFFFF" stroke="#B8CBD7" stroke-width="1.4"/>
+<rect x="1080" y="183" width="312" height="162" rx="10" fill="#E8F3F1" stroke="#B1D4CE" stroke-width="1.4"/>
+<text x="67" y="211" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">TRANSACTION DATA</text>
+<text x="67" y="245" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">Orders, items, payments, reviews</text>
+<text x="437" y="220" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Import, promote headers, assign types</text>
+<text x="437" y="252" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Add five date aliases to orders</text>
+<text x="437" y="284" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Retain missing and unusual source records</text>
+<text x="1100" y="220" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">4 fact tables</text>
+<text x="1100" y="248" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">All source rows retained</text>
+<path d="M382 264.0 L413 264.0" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M1046 264.0 L1076 264.0" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="48" y="361" width="330" height="226" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<rect x="417" y="361" width="625" height="226" rx="10" fill="#FFFFFF" stroke="#B8CBD7" stroke-width="1.4"/>
+<rect x="1080" y="361" width="312" height="226" rx="10" fill="#E8F3F1" stroke="#B1D4CE" stroke-width="1.4"/>
+<text x="67" y="389" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">GEOGRAPHIC ENRICHMENT</text>
+<text x="67" y="423" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">Geolocation: 1,000,163 rows</text>
+<text x="67" y="451" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">Customers: 99,441 rows</text>
+<text x="67" y="479" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">Sellers: 3,095 rows</text>
+<text x="437" y="398" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Normalize city names; remove exact duplicates</text>
+<text x="437" y="430" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">738,332 rows after deduplication</text>
+<text x="437" y="462" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">738,305 rows after coordinate range check</text>
+<text x="437" y="494" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Group to 19,011 postal prefixes; mean coordinates</text>
+<text x="437" y="526" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Left join to customer and seller dimensions</text>
+<text x="1100" y="398" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">DimCustomers: 99,441</text>
+<text x="1100" y="426" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">DimSellers: 3,095</text>
+<text x="1100" y="454" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">279 customer / 7 seller</text>
+<text x="1100" y="482" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">records without coordinates</text>
+<path d="M382 474.0 L413 474.0" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M1046 474.0 L1076 474.0" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="48" y="603" width="330" height="160" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<rect x="417" y="603" width="625" height="160" rx="10" fill="#FFFFFF" stroke="#B8CBD7" stroke-width="1.4"/>
+<rect x="1080" y="603" width="312" height="160" rx="10" fill="#E8F3F1" stroke="#B1D4CE" stroke-width="1.4"/>
+<text x="67" y="631" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">PRODUCT ENRICHMENT</text>
+<text x="67" y="665" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">Products: 32,951 rows</text>
+<text x="67" y="693" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">Translation: 71 mappings</text>
+<text x="67" y="721" font-size="17" font-weight="400" fill="#172B3A" text-anchor="start">3 project-defined mappings</text>
+<text x="437" y="640" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Normalize categories; map missing to unknown</text>
+<text x="437" y="672" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Convert four zero weights to null</text>
+<text x="437" y="704" font-size="19" font-weight="400" fill="#172B3A" text-anchor="start">Complete lookup to 74 keys; left join</text>
+<text x="1100" y="640" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">DimProducts: 32,951</text>
+<text x="1100" y="668" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">100% category mapping</text>
+<text x="1100" y="696" font-size="18" font-weight="400" fill="#172B3A" text-anchor="start">coverage</text>
+<path d="M382 683.0 L413 683.0" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M1046 683.0 L1076 683.0" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<text x="48" y="798" font-size="17" font-weight="700" fill="#245A83" text-anchor="start">DAX calendar: DimDate is generated separately from order date roles (2016–2018; 1,096 dates).</text>
+<text x="48" y="827" font-size="16" font-weight="400" fill="#506779" text-anchor="start">Business-specific exclusions, such as invalid duration intervals, are applied in measures rather than deleting orders.</text>
+</g></svg>

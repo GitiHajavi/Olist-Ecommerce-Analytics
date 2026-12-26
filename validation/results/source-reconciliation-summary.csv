@@ -1,0 +1,20 @@
+benchmark,documented_raw_csv_calculation,recorded_model_result
+Merchandise sales (BRL),13591643.70,13591643.70
+Freight (BRL),2251909.54,2251909.54
+Payments (BRL),16008872.12,16008872.12
+Net discrepancy (BRL),165318.88,165318.88
+Absolute order-level discrepancy (BRL),166007.36,166007.36
+Financially matched orders,98365,98365
+Financially discrepant orders,1076,1076
+Orders without items,775,775
+Orders without payments,1,1
+Orders without reviews,768,768
+Distinct customers,96096,96096
+Repeat customers,2997,2997
+Delivered orders,96478,96478
+On-time delivered orders,89936,89936
+Late delivered orders,6534,6534
+Eligible delivery-duration population,96470,96470
+Mean delivery duration (days),12.558217098,12.558217098
+Median delivery duration (days),10.217476852,10.217476852
+90th percentile delivery duration (days),23.096377315,23.096377315

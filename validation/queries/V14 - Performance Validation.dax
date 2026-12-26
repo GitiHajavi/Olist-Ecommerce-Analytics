@@ -1,0 +1,101 @@
+
+-- Enable Server Timings and Query Plan in DAX Studio.
+-- This query provides the benchmark workload;
+-- execution time and engine metrics require Server Timings.
+
+EVALUATE
+
+SUMMARIZECOLUMNS(
+    "TotalOrders", [TotalOrders],
+    "TotalSales", [TotalSales],
+    "TotalPayments", [TotalPayments],
+    "TotalFreight", [TotalFreight],
+    "TotalCustomers", [TotalCustomers],
+    "TotalItemsOrdered", [TotalItemsOrdered],
+    "TotalActiveSellers", [TotalActiveSellers],
+    "TotalUniqueProductsOrdered", [TotalUniqueProductsOrdered],
+    "AverageOrderValue", [AverageOrderValue],
+    "DeliveredAOV", [DeliveredAOV],
+    "AverageReviewScore", [AverageReviewScore],
+    "AverageDeliveryDays", [AverageDeliveryDays],
+    "MedianDeliveryDays", [MedianDeliveryDays],
+    "P90DeliveryDays", [P90DeliveryDays],
+    "AverageShippingDistanceKm", [AverageShippingDistanceKm],
+    "InterstateOrderRate", [InterstateOrderRate],
+    "NewCustomers", [NewCustomers],
+    "RepeatCustomers", [RepeatCustomers],
+    "RepeatPurchaseRate", [RepeatPurchaseRate],
+    "SatisfactionGap", [SatisfactionGap]
+)
+
+EVALUATE
+
+SUMMARIZECOLUMNS(
+    DimProducts[product_category_name_english],
+    "TotalSales", [TotalSales],
+    "TotalItemsOrdered", [TotalItemsOrdered],
+    "TotalActiveSellers", [TotalActiveSellers],
+    "CategorySalesRank", [CategorySalesRank],
+    "SalesShareByCategory", [SalesShareByCategory]
+)
+
+ORDER BY [TotalSales] DESC
+
+EVALUATE
+
+TOPN(
+    20,
+    SUMMARIZECOLUMNS(
+        DimSellers[seller_id],
+        "TotalSales", [TotalSales],
+        "TotalItemsOrdered", [TotalItemsOrdered],
+        "SellerSalesRank", [SellerSalesRank],
+        "AverageShippingDistanceKm", [AverageShippingDistanceKm]
+    ),
+    [TotalSales], DESC,
+    DimSellers[seller_id], ASC
+)
+
+ORDER BY [TotalSales] DESC
+
+EVALUATE
+
+SUMMARIZECOLUMNS(
+    DimCustomers[customer_state],
+    "TotalCustomers", [TotalCustomers],
+    "TotalOrders", [TotalOrders],
+    "TotalSales", [TotalSales],
+    "NewCustomers", [NewCustomers],
+    "ReturningCustomers", [ReturningCustomers],
+    "RepeatCustomers", [RepeatCustomers],
+    "RepeatPurchaseRate", [RepeatPurchaseRate],
+    "AverageShippingDistanceKm", [AverageShippingDistanceKm],
+    "InterstateOrderRate", [InterstateOrderRate],
+    "SatisfactionGap", [SatisfactionGap]
+)
+
+ORDER BY [TotalSales] DESC
+
+EVALUATE
+
+SUMMARIZECOLUMNS(
+    DimDate[Date],
+    FILTER(
+        ALL(DimDate),
+        DimDate[Date] >= DATE(2018, 5, 1)
+            && DimDate[Date] <= DATE(2018, 5, 31)
+    ),
+    "TotalOrders", [TotalOrders],
+    "TotalSales", [TotalSales],
+    "SalesMTD", [SalesMTD],
+    "SalesQTD", [SalesQTD],
+    "SalesYTD", [SalesYTD],
+    "SalesRolling30Days", [SalesRolling30Days],
+    "SalesRolling90Days", [SalesRolling90Days],
+    "SalesMoMGrowth", [SalesMoMGrowth],
+    "SalesYoYGrowth", [SalesYoYGrowth],
+    "NewCustomers", [NewCustomers],
+    "ReturningCustomers", [ReturningCustomers]
+)
+
+ORDER BY DimDate[Date]

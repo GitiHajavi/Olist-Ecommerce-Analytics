@@ -1,0 +1,22 @@
+
+EVALUATE
+
+SELECTCOLUMNS(
+    FILTER(
+        FactOrders,
+        FactOrders[order_status] = "delivered"
+            && ISBLANK(FactOrders[DeliveryDate])
+    ),
+    "OrderID", FactOrders[order_id],
+    "OrderStatus", FactOrders[order_status],
+    "PurchaseDate", FactOrders[PurchaseDate],
+    "ApprovalDate", FactOrders[ApprovalDate],
+    "CarrierDate", FactOrders[CarrierDate],
+    "DeliveryDate", FactOrders[DeliveryDate],
+    "EstimatedDeliveryDate", FactOrders[EstimatedDeliveryDate],
+    "Sales", CALCULATE([TotalSales]),
+    "Payments", CALCULATE([TotalPayments]),
+    "ReviewScore", CALCULATE([AverageReviewScore])
+)
+
+ORDER BY [PurchaseDate]

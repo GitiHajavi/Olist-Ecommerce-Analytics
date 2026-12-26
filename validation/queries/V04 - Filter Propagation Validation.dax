@@ -1,0 +1,508 @@
+
+EVALUATE
+
+// Expected model architecture:
+// Single-direction relationships.
+// Product and Seller filters propagate to FactOrderItems,
+// but not to FactOrders, FactPayments or FactReviews.
+
+VAR DateScope =
+    FILTER(
+        ALL(DimDate),
+        DimDate[Date] >= DATE(2018, 1, 1)
+            && DimDate[Date] <= DATE(2018, 1, 31)
+    )
+
+VAR DateOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2018, 1, 1)
+            && FactOrders[PurchaseDate] <= DATE(2018, 1, 31)
+    )
+
+VAR DateOrderIDs =
+    SELECTCOLUMNS(
+        DateOrders,
+        "ID", FactOrders[order_id]
+    )
+
+VAR StateOrders =
+    FILTER(
+        ALL(FactOrders),
+        RELATED(DimCustomers[customer_state]) = "SP"
+    )
+
+VAR StateOrderIDs =
+    SELECTCOLUMNS(
+        StateOrders,
+        "ID", FactOrders[order_id]
+    )
+
+VAR ProductCategory = "health_beauty"
+
+VAR ProductItems =
+    FILTER(
+        ALL(FactOrderItems),
+        RELATED(DimProducts[product_category_name_english])
+            = ProductCategory
+    )
+
+VAR SelectedSeller =
+    MINX(
+        FILTER(
+            ALL(FactOrderItems),
+            NOT ISBLANK(FactOrderItems[seller_id])
+        ),
+        FactOrderItems[seller_id]
+    )
+
+VAR SellerItems =
+    FILTER(
+        ALL(FactOrderItems),
+        FactOrderItems[seller_id] = SelectedSeller
+    )
+
+VAR ProductScope =
+    FILTER(
+        ALL(DimProducts[product_category_name_english]),
+        DimProducts[product_category_name_english]
+            = ProductCategory
+    )
+
+VAR SellerScope =
+    FILTER(
+        ALL(DimSellers[seller_id]),
+        DimSellers[seller_id] = SelectedSeller
+    )
+
+VAR CombinedItems =
+    FILTER(
+        ProductItems,
+        FactOrderItems[order_id] IN DateOrderIDs
+            && FactOrderItems[order_id] IN StateOrderIDs
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - Date to FactOrders",
+            "Expected", COUNTROWS(DateOrders),
+            "Actual",
+                CALCULATE([TotalOrders], DateScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "02 - Date to FactOrderItems",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrderItems,
+                        FactOrderItems[order_id] IN DateOrderIDs
+                    )
+                ),
+            "Actual",
+                CALCULATE([TotalItemsOrdered], DateScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "03 - Date to FactPayments",
+            "Expected",
+                SUMX(
+                    FILTER(
+                        FactPayments,
+                        FactPayments[order_id] IN DateOrderIDs
+                    ),
+                    FactPayments[payment_value]
+                ),
+            "Actual",
+                CALCULATE([TotalPayments], DateScope),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "04 - Date to FactReviews",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactReviews,
+                        FactReviews[order_id] IN DateOrderIDs
+                    )
+                ),
+            "Actual",
+                CALCULATE([TotalReviews], DateScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "05 - Customer State to Orders",
+            "Expected", COUNTROWS(StateOrders),
+            "Actual",
+                CALCULATE(
+                    [TotalOrders],
+                    DimCustomers[customer_state] = "SP"
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "06 - Customer State to Items",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrderItems,
+                        FactOrderItems[order_id] IN StateOrderIDs
+                    )
+                ),
+            "Actual",
+                CALCULATE(
+                    [TotalItemsOrdered],
+                    DimCustomers[customer_state] = "SP"
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "07 - Customer State to Payments",
+            "Expected",
+                SUMX(
+                    FILTER(
+                        FactPayments,
+                        FactPayments[order_id] IN StateOrderIDs
+                    ),
+                    FactPayments[payment_value]
+                ),
+            "Actual",
+                CALCULATE(
+                    [TotalPayments],
+                    DimCustomers[customer_state] = "SP"
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "08 - Customer State to Reviews",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactReviews,
+                        FactReviews[order_id] IN StateOrderIDs
+                    )
+                ),
+            "Actual",
+                CALCULATE(
+                    [TotalReviews],
+                    DimCustomers[customer_state] = "SP"
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "09 - Product Category to Sales",
+            "Expected",
+                SUMX(ProductItems, FactOrderItems[price]),
+            "Actual",
+                CALCULATE([TotalSales], ProductScope),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "10 - Product Category to Items",
+            "Expected", COUNTROWS(ProductItems),
+            "Actual",
+                CALCULATE([TotalItemsOrdered], ProductScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "11 - Seller to Sales",
+            "Expected",
+                SUMX(SellerItems, FactOrderItems[price]),
+            "Actual",
+                CALCULATE([TotalSales], SellerScope),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "12 - Seller to Items",
+            "Expected", COUNTROWS(SellerItems),
+            "Actual",
+                CALCULATE([TotalItemsOrdered], SellerScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "13 - Product Filter Isolation Orders",
+            "Expected", [TotalOrders],
+            "Actual",
+                CALCULATE([TotalOrders], ProductScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "14 - Product Filter Isolation Payments",
+            "Expected", [TotalPayments],
+            "Actual",
+                CALCULATE([TotalPayments], ProductScope),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "15 - Product Filter Isolation Reviews",
+            "Expected", [TotalReviews],
+            "Actual",
+                CALCULATE([TotalReviews], ProductScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "16 - Seller Filter Isolation Orders",
+            "Expected", [TotalOrders],
+            "Actual",
+                CALCULATE([TotalOrders], SellerScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "17 - Seller Filter Isolation Payments",
+            "Expected", [TotalPayments],
+            "Actual",
+                CALCULATE([TotalPayments], SellerScope),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "18 - Seller Filter Isolation Reviews",
+            "Expected", [TotalReviews],
+            "Actual",
+                CALCULATE([TotalReviews], SellerScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "19 - Customer City Filter",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        RELATED(DimCustomers[customer_city])
+                            = "sao paulo"
+                    )
+                ),
+            "Actual",
+                CALCULATE(
+                    [TotalOrders],
+                    DimCustomers[customer_city] = "sao paulo"
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "20 - Combined Date and State",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        DateOrders,
+                        RELATED(DimCustomers[customer_state]) = "SP"
+                    )
+                ),
+            "Actual",
+                CALCULATE(
+                    [TotalOrders],
+                    DateScope,
+                    DimCustomers[customer_state] = "SP"
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "21 - Combined Date State and Product",
+            "Expected",
+                SUMX(CombinedItems, FactOrderItems[price]),
+            "Actual",
+                CALCULATE(
+                    [TotalSales],
+                    DateScope,
+                    DimCustomers[customer_state] = "SP",
+                    ProductScope
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "22 - Category Sales Aggregation",
+            "Expected", [TotalSales],
+            "Actual",
+                SUMX(
+                    VALUES(DimProducts[product_category_name_english]),
+                    CALCULATE([TotalSales])
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "23 - Seller Sales Aggregation",
+            "Expected", [TotalSales],
+            "Actual",
+                SUMX(
+                    VALUES(DimSellers[seller_id]),
+                    CALCULATE([TotalSales])
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "24 - DeliveredOrders under Canceled Filter",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [DeliveredOrders],
+                        FactOrders[order_status] = "canceled"
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "25 - CanceledOrders under Delivered Filter",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [CanceledOrders],
+                        FactOrders[order_status] = "delivered"
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "26 - NegativeReviewRate under Score 5",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [NegativeReviewRate],
+                        FactReviews[review_score] = 5
+                    ),
+                    0
+                ),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "27 - PositiveReviewRate under Score 1",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [PositiveReviewRate],
+                        FactReviews[review_score] = 1
+                    ),
+                    0
+                ),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "28 - OrdersWithoutItems under Product Filter",
+            "Expected", BLANK(),
+            "Actual",
+                CALCULATE(
+                    [OrdersWithoutItems],
+                    ProductScope
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "29 - AOV under Product Filter",
+            "Expected", BLANK(),
+            "Actual",
+                CALCULATE(
+                    [AverageOrderValue],
+                    ProductScope
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "30 - AOV under Seller Filter",
+            "Expected", BLANK(),
+            "Actual",
+                CALCULATE(
+                    [AverageOrderValue],
+                    SellerScope
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "31 - UnavailableOrders under Delivered Filter",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [UnavailableOrders],
+                        FactOrders[order_status] = "delivered"
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "32 - PendingOrders under Delivered Filter",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [PendingOrders],
+                        FactOrders[order_status] = "delivered"
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "33 - NeutralReviewRate under Score 5",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [NeutralReviewRate],
+                        FactReviews[review_score] = 5
+                    ),
+                    0
+                ),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "34 - DeliveredSales under Canceled Filter",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [DeliveredSales],
+                        FactOrders[order_status] = "canceled"
+                    ),
+                    0
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "35 - Product Category to Freight",
+            "Expected",
+                SUMX(ProductItems, FactOrderItems[freight_value]),
+            "Actual",
+                CALCULATE([TotalFreight], ProductScope),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "36 - Seller to Freight",
+            "Expected",
+                SUMX(SellerItems, FactOrderItems[freight_value]),
+            "Actual",
+                CALCULATE([TotalFreight], SellerScope),
+            "Tolerance", 0.01
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference",
+            IF(
+                NOT ISBLANK([Expected])
+                    && NOT ISBLANK([Actual]),
+                [Actual] - [Expected]
+            ),
+        "Status",
+            SWITCH(
+                TRUE(),
+                LEFT([Test], 2) IN {"28", "29", "30"},
+                    "NOT APPLICABLE",
+                ISBLANK([Expected])
+                    && ISBLANK([Actual]), "PASS",
+                ISBLANK([Expected])
+                    || ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]

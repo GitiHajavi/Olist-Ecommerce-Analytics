@@ -1,0 +1,278 @@
+// Home table: M03 - Logistics & Delivery
+// 18 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+AverageApprovalHours =
+    AVERAGEX(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(FactOrders[order_approved_at])
+        ),
+        (
+            FactOrders[order_approved_at] -
+            FactOrders[order_purchase_timestamp]
+        ) * 24
+    )
+
+MedianApprovalHours =
+    MEDIANX(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(FactOrders[order_approved_at])
+        ),
+        (
+            FactOrders[order_approved_at] -
+            FactOrders[order_purchase_timestamp]
+        ) * 24
+    )
+
+AverageDispatchDays =
+    AVERAGEX(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(
+                FactOrders[order_delivered_carrier_date]
+            )
+                && FactOrders[order_delivered_carrier_date]
+                    >= FactOrders[order_purchase_timestamp]
+        ),
+        CONVERT(
+            FactOrders[order_delivered_carrier_date]
+                - FactOrders[order_purchase_timestamp],
+            DOUBLE
+        )
+    )
+
+AverageProcessingDays =
+    AVERAGEX(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(FactOrders[order_approved_at])
+                && NOT ISBLANK(
+                    FactOrders[order_delivered_carrier_date]
+                )
+                && FactOrders[order_delivered_carrier_date]
+                    >= FactOrders[order_approved_at]
+        ),
+        CONVERT(
+            FactOrders[order_delivered_carrier_date]
+                - FactOrders[order_approved_at],
+            DOUBLE
+        )
+    )
+
+AverageShippingDays =
+    AVERAGEX(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(
+                FactOrders[order_delivered_carrier_date]
+            )
+                && NOT ISBLANK(
+                    FactOrders[order_delivered_customer_date]
+                )
+                && FactOrders[order_delivered_customer_date]
+                    >= FactOrders[order_delivered_carrier_date]
+        ),
+        CONVERT(
+            FactOrders[order_delivered_customer_date]
+                - FactOrders[order_delivered_carrier_date],
+            DOUBLE
+        )
+    )
+
+AverageDeliveryDays =
+    VAR ValidOrders =
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+                && NOT ISBLANK(FactOrders[order_purchase_timestamp])
+                && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+                && FactOrders[order_delivered_customer_date]
+                    >= FactOrders[order_purchase_timestamp]
+        )
+    RETURN
+        AVERAGEX(
+            ValidOrders,
+            CONVERT(
+                FactOrders[order_delivered_customer_date]
+                    - FactOrders[order_purchase_timestamp],
+                DOUBLE
+            )
+        )
+
+MedianDeliveryDays =
+    VAR ValidOrders =
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+                && NOT ISBLANK(FactOrders[order_purchase_timestamp])
+                && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+                && FactOrders[order_delivered_customer_date]
+                    >= FactOrders[order_purchase_timestamp]
+        )
+    RETURN
+        MEDIANX(
+            ValidOrders,
+            CONVERT(
+                FactOrders[order_delivered_customer_date]
+                    - FactOrders[order_purchase_timestamp],
+                DOUBLE
+            )
+        )
+
+P90DeliveryDays =
+    VAR ValidOrders =
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+                && NOT ISBLANK(FactOrders[order_purchase_timestamp])
+                && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+                && FactOrders[order_delivered_customer_date]
+                    >= FactOrders[order_purchase_timestamp]
+        )
+    RETURN
+        PERCENTILEX.INC(
+            ValidOrders,
+            CONVERT(
+                FactOrders[order_delivered_customer_date]
+                    - FactOrders[order_purchase_timestamp],
+                DOUBLE
+            ),
+            0.9
+        )
+
+AverageDelayDays =
+    AVERAGEX(
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered" &&
+            NOT ISBLANK(FactOrders[DeliveryDate]) &&
+            NOT ISBLANK(FactOrders[EstimatedDeliveryDate]) &&
+            FactOrders[DeliveryDate] >
+            FactOrders[EstimatedDeliveryDate]
+        ),
+        FactOrders[DeliveryDate] -
+        FactOrders[EstimatedDeliveryDate]
+    )
+
+DelayedOrders =
+    CALCULATE(
+        [TotalOrders],
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered" &&
+            NOT ISBLANK(FactOrders[DeliveryDate]) &&
+            NOT ISBLANK(FactOrders[EstimatedDeliveryDate]) &&
+            FactOrders[DeliveryDate] >
+            FactOrders[EstimatedDeliveryDate]
+        )
+    )
+
+LateDeliveryRate =
+    DIVIDE(
+        [DelayedOrders],
+        [DelayedOrders] + [OnTimeOrders]
+    )
+
+OnTimeDeliveryRate =
+    DIVIDE(
+        [OnTimeOrders],
+        [DelayedOrders] + [OnTimeOrders]
+    )
+
+OnTimeOrders =
+    CALCULATE(
+        [TotalOrders],
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered" &&
+            NOT ISBLANK(FactOrders[DeliveryDate]) &&
+            NOT ISBLANK(FactOrders[EstimatedDeliveryDate]) &&
+            FactOrders[DeliveryDate] <=
+            FactOrders[EstimatedDeliveryDate]
+        )
+    )
+
+AverageFreightPerItem =
+    DIVIDE(
+        [TotalFreight],
+        [TotalItemsOrdered]
+    )
+
+AverageFreightPerOrder =
+    DIVIDE(
+        [TotalFreight],
+        DISTINCTCOUNT(FactOrderItems[order_id])
+    )
+
+AverageShippingDistanceKm =
+    AVERAGEX(
+        FactOrderItems,
+
+        VAR CustomerLat =
+            RELATED(DimCustomers[customer_latitude])
+        VAR CustomerLon =
+            RELATED(DimCustomers[customer_longitude])
+        VAR SellerLat =
+            RELATED(DimSellers[seller_latitude])
+        VAR SellerLon =
+            RELATED(DimSellers[seller_longitude])
+
+        VAR Lat1 = RADIANS(CustomerLat)
+        VAR Lat2 = RADIANS(SellerLat)
+        VAR DeltaLat = RADIANS(SellerLat - CustomerLat)
+        VAR DeltaLon = RADIANS(SellerLon - CustomerLon)
+
+        VAR A =
+            POWER(SIN(DeltaLat / 2), 2) +
+            COS(Lat1) * COS(Lat2) *
+            POWER(SIN(DeltaLon / 2), 2)
+
+        RETURN
+            IF(
+                NOT ISBLANK(CustomerLat) &&
+                NOT ISBLANK(CustomerLon) &&
+                NOT ISBLANK(SellerLat) &&
+                NOT ISBLANK(SellerLon),
+                2 * 6371 *
+                ASIN(SQRT(MIN(1, MAX(0, A))))
+            )
+    )
+
+FreightToSalesRatio =
+    DIVIDE(
+        [TotalFreight],
+        [TotalSales]
+    )
+
+InterstateOrderRate =
+    VAR ValidItems =
+        FILTER(
+            FactOrderItems,
+            NOT ISBLANK(RELATED(DimCustomers[customer_state])) &&
+            NOT ISBLANK(RELATED(DimSellers[seller_state]))
+        )
+
+    VAR InterstateItems =
+        FILTER(
+            ValidItems,
+            RELATED(DimCustomers[customer_state]) <>
+            RELATED(DimSellers[seller_state])
+        )
+
+    RETURN
+        DIVIDE(
+            COUNTROWS(
+                SUMMARIZE(
+                    InterstateItems,
+                    FactOrderItems[order_id]
+                )
+            ),
+            COUNTROWS(
+                SUMMARIZE(
+                    ValidItems,
+                    FactOrderItems[order_id]
+                )
+            )
+        )

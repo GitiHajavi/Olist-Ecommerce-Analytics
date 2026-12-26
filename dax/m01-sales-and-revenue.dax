@@ -1,0 +1,178 @@
+// Home table: M01 - Sales & Revenue
+// 18 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+TotalSales =
+    SUM(FactOrderItems[price])
+
+TotalFreight =
+    SUM(FactOrderItems[freight_value])
+
+TotalPayments =
+    SUM(FactPayments[payment_value])
+
+PaymentDiscrepancy =
+    [TotalPayments] - ([TotalSales] + [TotalFreight])
+
+PaymentDiscrepancyPct =
+    DIVIDE(
+        [PaymentDiscrepancy],
+        [TotalSales] + [TotalFreight]
+    )
+
+AverageOrderValue =
+    DIVIDE(
+        [TotalSales],
+        [TotalOrders]
+    )
+
+DeliveredSales =
+    CALCULATE(
+        [TotalSales],
+        KEEPFILTERS(
+            FactOrders[order_status] = "delivered"
+        )
+    )
+
+DeliveredAOV =
+    DIVIDE(
+        [DeliveredSales],
+        [DeliveredOrders]
+    )
+
+SalesShareByCategory =
+    DIVIDE(
+        [TotalSales],
+        CALCULATE(
+            [TotalSales],
+            REMOVEFILTERS(
+                DimProducts[product_category_name_english]
+            )
+        )
+    )
+
+CategorySalesRank =
+    IF(
+        HASONEVALUE(DimProducts[product_category_name_english]),
+        RANKX(
+            ALL(DimProducts[product_category_name_english]),
+            [TotalSales],
+            ,
+            DESC,
+            DENSE
+        )
+    )
+
+SellerSalesRank =
+    IF(
+        HASONEVALUE(DimSellers[seller_id]),
+        RANKX(
+            ALL(DimSellers[seller_id]),
+            [TotalSales],
+            ,
+            DESC,
+            DENSE
+        )
+    )
+
+TotalUniqueProductsOrdered =
+    DISTINCTCOUNT(FactOrderItems[product_id])
+
+AverageSalesPerSeller =
+    DIVIDE(
+        [TotalSales],
+        [TotalActiveSellers]
+    )
+
+TotalActiveSellers =
+    DISTINCTCOUNT(FactOrderItems[seller_id])
+
+IsFullSalesTrendMonth =
+    VAR FirstVisibleDate =
+        MIN(DimDate[Date])
+
+    VAR LastVisibleDate =
+        MAX(DimDate[Date])
+
+    VAR MonthStart =
+        DATE(
+            YEAR(FirstVisibleDate),
+            MONTH(FirstVisibleDate),
+            1
+        )
+
+    VAR MonthEnd =
+        EOMONTH(FirstVisibleDate, 0)
+
+    VAR VisibleDays =
+        COUNTROWS(
+            VALUES(DimDate[Date])
+        )
+
+    VAR CalendarDays =
+        DAY(MonthEnd)
+
+    VAR IsEligible =
+        SELECTEDVALUE(
+            DimDate[IsSalesTrendEligibleMonth],
+            FALSE()
+        )
+
+    RETURN
+        NOT ISBLANK(FirstVisibleDate)
+            && IsEligible
+            && FirstVisibleDate = MonthStart
+            && LastVisibleDate = MonthEnd
+            && VisibleDays = CalendarDays
+
+TrendSales =
+    IF(
+        [IsFullSalesTrendMonth],
+        [TotalSales],
+        BLANK()
+    )
+
+TrendAOV =
+    IF(
+        [IsFullSalesTrendMonth],
+        DIVIDE(
+            [TotalSales],
+            [TotalOrders]
+        ),
+        BLANK()
+    )
+
+TrendSalesYoYGrowth =
+    VAR CurrentSales =
+        [TrendSales]
+
+    VAR CurrentDate =
+        MAX(DimDate[Date])
+
+    VAR PreviousYearStart =
+        EOMONTH(CurrentDate, -13) + 1
+
+    VAR PreviousYearEnd =
+        EOMONTH(CurrentDate, -12)
+
+    VAR PreviousYearSales =
+        CALCULATE(
+            [TrendSales],
+            FILTER(
+                ALL(DimDate),
+                DimDate[Date] >= PreviousYearStart
+                    && DimDate[Date] <= PreviousYearEnd
+            )
+        )
+
+    RETURN
+        IF(
+            NOT ISBLANK(CurrentSales)
+                && NOT ISBLANK(PreviousYearSales)
+                && PreviousYearSales <> 0,
+            DIVIDE(
+                CurrentSales - PreviousYearSales,
+                PreviousYearSales
+            ),
+            BLANK()
+        )

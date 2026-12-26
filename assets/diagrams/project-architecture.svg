@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="690" viewBox="0 0 1440 690" role="img" aria-labelledby="title desc">
+<title id="title">Olist analytics architecture</title><desc id="desc">Nine source CSVs flow through Power Query into a fifteen-table Power BI semantic model and eight report pages. Validation spans source data, model and report.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="#648398"/></marker></defs>
+<g font-family="Arial, Helvetica, sans-serif">
+<rect x="0" y="0" width="1440" height="690" rx="0" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="1.4"/>
+<text x="48" y="47" font-size="15" font-weight="700" fill="#167B75" text-anchor="start">OLIST E-COMMERCE ANALYTICS  /  ARCHITECTURE</text>
+<text x="48" y="91" font-size="36" font-weight="700" fill="#172B3A" text-anchor="start">From source data to business decisions</text>
+<text x="48" y="123" font-size="20" font-weight="400" fill="#506779" text-anchor="start">An order-centered Power BI model, with explicit data preparation and validation.</text>
+<rect x="48" y="169" width="312" height="326" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<text x="68" y="201" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">01  SOURCE</text>
+<text x="68" y="242" font-size="25" font-weight="700" fill="#172B3A" text-anchor="start">9 CSV files</text>
+<text x="68" y="285" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Orders, items, payments</text>
+<text x="68" y="317" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Reviews, customers, sellers</text>
+<text x="68" y="349" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Products, geolocation</text>
+<text x="68" y="381" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Category translations</text>
+<path d="M68 407 H340" stroke="#B8CBD7" stroke-width="1"/>
+<text x="68" y="437" font-size="17" font-weight="700" fill="#245A83" text-anchor="start">Local raw data</text>
+<text x="68" y="463" font-size="17" font-weight="400" fill="#506779" text-anchor="start">pDataFolder</text>
+<rect x="392" y="169" width="312" height="326" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<text x="412" y="201" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">02  PREPARATION</text>
+<text x="412" y="242" font-size="25" font-weight="700" fill="#172B3A" text-anchor="start">Power Query (M)</text>
+<text x="412" y="285" font-size="18" font-weight="400" fill="#506779" text-anchor="start">CSV parsing and typing</text>
+<text x="412" y="317" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Date aliases and text cleanup</text>
+<text x="412" y="349" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Geolocation aggregation</text>
+<text x="412" y="381" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Category lookup enrichment</text>
+<path d="M412 407 H684" stroke="#B8CBD7" stroke-width="1"/>
+<text x="412" y="437" font-size="17" font-weight="700" fill="#245A83" text-anchor="start">7 imported business tables</text>
+<text x="412" y="463" font-size="17" font-weight="400" fill="#506779" text-anchor="start">3 supporting queries</text>
+<rect x="736" y="169" width="312" height="326" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<text x="756" y="201" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">03  ANALYTICAL MODEL</text>
+<text x="756" y="242" font-size="25" font-weight="700" fill="#172B3A" text-anchor="start">Power BI + DAX</text>
+<text x="756" y="285" font-size="18" font-weight="400" fill="#506779" text-anchor="start">4 fact tables + 4 dimensions</text>
+<text x="756" y="317" font-size="18" font-weight="400" fill="#506779" text-anchor="start">7 measure-hosting tables</text>
+<text x="756" y="349" font-size="18" font-weight="400" fill="#506779" text-anchor="start">11 relationships (7 active)</text>
+<text x="756" y="381" font-size="18" font-weight="400" fill="#506779" text-anchor="start">91 measures</text>
+<path d="M756 407 H1028" stroke="#B8CBD7" stroke-width="1"/>
+<text x="756" y="437" font-size="17" font-weight="700" fill="#245A83" text-anchor="start">Single-direction filtering</text>
+<text x="756" y="463" font-size="17" font-weight="400" fill="#506779" text-anchor="start">Dedicated date dimension</text>
+<rect x="1080" y="169" width="312" height="326" rx="10" fill="#F4F8FB" stroke="#B8CBD7" stroke-width="1.4"/>
+<text x="1100" y="201" font-size="14" font-weight="700" fill="#167B75" text-anchor="start">04  REPORTING</text>
+<text x="1100" y="242" font-size="25" font-weight="700" fill="#172B3A" text-anchor="start">8 dashboard pages</text>
+<text x="1100" y="285" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Executive and sales</text>
+<text x="1100" y="317" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Products, sellers, logistics</text>
+<text x="1100" y="349" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Customer behavior and reviews</text>
+<text x="1100" y="381" font-size="18" font-weight="400" fill="#506779" text-anchor="start">Geography and data quality</text>
+<path d="M1100 407 H1372" stroke="#B8CBD7" stroke-width="1"/>
+<text x="1100" y="437" font-size="17" font-weight="700" fill="#245A83" text-anchor="start">Interactive business KPIs</text>
+<text x="1100" y="463" font-size="17" font-weight="400" fill="#506779" text-anchor="start">Documented filter behavior</text>
+<path d="M364 332 L388 332" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M708 332 L732 332" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<path d="M1052 332 L1076 332" stroke="#648398" stroke-width="2" fill="none" marker-end="url(#arrow)"/>
+<rect x="48" y="529" width="1344" height="108" rx="10" fill="#E8F3F1" stroke="#B1D4CE" stroke-width="1.4"/>
+<text x="70" y="558" font-size="15" font-weight="700" fill="#167B75" text-anchor="start">QUALITY ASSURANCE ACROSS THE WORKFLOW</text>
+<text x="70" y="592" font-size="20" font-weight="700" fill="#172B3A" text-anchor="start">Source profiling</text>
+<text x="70" y="617" font-size="15" font-weight="400" fill="#506779" text-anchor="start">Keys, missing values, row counts</text>
+<text x="415" y="592" font-size="20" font-weight="700" fill="#172B3A" text-anchor="start">Model validation</text>
+<text x="415" y="617" font-size="15" font-weight="400" fill="#506779" text-anchor="start">Grain, relationships, DAX measures</text>
+<text x="760" y="592" font-size="20" font-weight="700" fill="#172B3A" text-anchor="start">Regression checks</text>
+<text x="760" y="617" font-size="15" font-weight="400" fill="#506779" text-anchor="start">Financial and time-based metrics</text>
+<text x="1102" y="592" font-size="20" font-weight="700" fill="#172B3A" text-anchor="start">Report QA</text>
+<text x="1102" y="617" font-size="15" font-weight="400" fill="#506779" text-anchor="start">Filters and interactions</text>
+<text x="48" y="669" font-size="16" font-weight="400" fill="#506779" text-anchor="start">Project scope: historical Olist data; local Power BI Desktop report and reproducible documentation.</text>
+</g></svg>

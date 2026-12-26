@@ -1,0 +1,100 @@
+// Home table: M05 - Customer Satisfaction
+// 10 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+TotalReviews =
+    COUNTROWS(FactReviews)
+
+AverageReviewScore =
+    AVERAGE(FactReviews[review_score])
+
+ReviewCoverageRate =
+    DIVIDE(
+        DISTINCTCOUNT(FactReviews[order_id]),
+        [TotalOrders]
+    )
+
+PositiveReviewRate =
+    DIVIDE(
+        COALESCE(
+            CALCULATE(
+                [TotalReviews],
+                KEEPFILTERS(
+                    FactReviews[review_score] >= 4
+                )
+            ),
+            0
+        ),
+        [TotalReviews]
+    )
+
+NegativeReviewRate =
+    DIVIDE(
+        COALESCE(
+            CALCULATE(
+                [TotalReviews],
+                KEEPFILTERS(
+                    FactReviews[review_score] <= 2
+                )
+            ),
+            0
+        ),
+        [TotalReviews]
+    )
+
+NeutralReviewRate =
+    DIVIDE(
+        COALESCE(
+            CALCULATE(
+                [TotalReviews],
+                KEEPFILTERS(
+                    FactReviews[review_score] = 3
+                )
+            ),
+            0
+        ),
+        [TotalReviews]
+    )
+
+ReviewScoreShare =
+    DIVIDE(
+        [TotalReviews],
+        CALCULATE(
+            [TotalReviews],
+            REMOVEFILTERS(FactReviews[review_score])
+        )
+    )
+
+AverageScoreOnTimeOrders =
+    CALCULATE(
+        [AverageReviewScore],
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered" &&
+            NOT ISBLANK(FactOrders[DeliveryDate]) &&
+            NOT ISBLANK(FactOrders[EstimatedDeliveryDate]) &&
+            FactOrders[DeliveryDate] <=
+            FactOrders[EstimatedDeliveryDate]
+        )
+    )
+
+AverageScoreDelayedOrders =
+    CALCULATE(
+        [AverageReviewScore],
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered" &&
+            NOT ISBLANK(FactOrders[DeliveryDate]) &&
+            NOT ISBLANK(FactOrders[EstimatedDeliveryDate]) &&
+            FactOrders[DeliveryDate] >
+            FactOrders[EstimatedDeliveryDate]
+        )
+    )
+
+SatisfactionGap =
+    IF(
+        NOT ISBLANK([AverageScoreOnTimeOrders]) &&
+        NOT ISBLANK([AverageScoreDelayedOrders]),
+        [AverageScoreOnTimeOrders] -
+        [AverageScoreDelayedOrders]
+    )

@@ -1,0 +1,76 @@
+EVALUATE
+VAR N = COUNTROWS(FactOrders)
+VAR Events =
+    UNION(
+        SELECTCOLUMNS(
+            FILTER(FactOrders, NOT ISBLANK(FactOrders[order_purchase_timestamp]) && NOT ISBLANK(FactOrders[order_delivered_carrier_date])),
+            "@Metric", "AverageDispatchDays",
+            "@Days", CONVERT(FactOrders[order_delivered_carrier_date] - FactOrders[order_purchase_timestamp], DOUBLE),
+            "@Eligible", TRUE()
+        ),
+        SELECTCOLUMNS(
+            FILTER(FactOrders, NOT ISBLANK(FactOrders[order_approved_at]) && NOT ISBLANK(FactOrders[order_delivered_carrier_date])),
+            "@Metric", "AverageProcessingDays",
+            "@Days", CONVERT(FactOrders[order_delivered_carrier_date] - FactOrders[order_approved_at], DOUBLE),
+            "@Eligible", TRUE()
+        ),
+        SELECTCOLUMNS(
+            FILTER(FactOrders, NOT ISBLANK(FactOrders[order_delivered_carrier_date]) && NOT ISBLANK(FactOrders[order_delivered_customer_date])),
+            "@Metric", "AverageShippingDays",
+            "@Days", CONVERT(FactOrders[order_delivered_customer_date] - FactOrders[order_delivered_carrier_date], DOUBLE),
+            "@Eligible", TRUE()
+        ),
+        SELECTCOLUMNS(
+            FILTER(FactOrders, NOT ISBLANK(FactOrders[order_purchase_timestamp]) && NOT ISBLANK(FactOrders[order_delivered_customer_date])),
+            "@Metric", "AverageDeliveryDays",
+            "@Days", CONVERT(FactOrders[order_delivered_customer_date] - FactOrders[order_purchase_timestamp], DOUBLE),
+            "@Eligible", FactOrders[order_status] = "delivered"
+        )    )
+VAR Metrics = {"AverageDispatchDays", "AverageProcessingDays", "AverageShippingDays", "AverageDeliveryDays"}
+VAR Results = GENERATE(
+    SELECTCOLUMNS(Metrics, "Measure", [Value]),
+    VAR M = [Measure]
+    VAR RawData = FILTER(Events, [@Metric] = M)
+    VAR EligibleData = FILTER(RawData, [@Eligible])
+    VAR NegData = FILTER(EligibleData, [@Days] < 0)
+    VAR ValidData = FILTER(EligibleData, [@Days] >= 0)
+    VAR RawN = COUNTROWS(RawData) + 0
+    VAR ValidN = COUNTROWS(ValidData) + 0
+    VAR RawAvg = AVERAGEX(RawData, [@Days])
+    VAR EligibleAvg = AVERAGEX(EligibleData, [@Days])
+    VAR CleanAvg = AVERAGEX(ValidData, [@Days])
+    VAR ModelAvg = SWITCH(M,
+        "AverageDispatchDays", [AverageDispatchDays],
+        "AverageProcessingDays", [AverageProcessingDays],
+        "AverageShippingDays", [AverageShippingDays],
+        "AverageDeliveryDays", [AverageDeliveryDays])
+    RETURN ROW(
+        "OriginalSampleSize", RawN,
+        "ValidSampleSize", ValidN,
+        "MissingTimestampRecords", N - RawN,
+        "MissingTimestampPct", DIVIDE(N - RawN, N),
+        "DeliveredMissingDeliveryDate", IF(M = "AverageDeliveryDays",
+            COUNTROWS(FILTER(FactOrders, FactOrders[order_status] = "delivered" && ISBLANK(FactOrders[order_delivered_customer_date]))) + 0),
+        "ExcludedByStatus", COUNTROWS(FILTER(RawData, NOT([@Eligible]))) + 0,
+        "ExcludedNegative", COUNTROWS(NegData) + 0,
+        "ExcludedRecords", RawN - ValidN,
+        "ExcludedRecordsPct", DIVIDE(RawN - ValidN, RawN),
+        "OriginalAverage", RawAvg,
+        "CurrentAverage", ModelAvg,
+        "CorrectedAverage", CleanAvg,
+        "NegativeAverage", AVERAGEX(NegData, [@Days]),
+        "MinimumDuration", MINX(RawData, [@Days]),
+        "MaximumDuration", MAXX(RawData, [@Days]),
+        "CorrectedMedian", MEDIANX(ValidData, [@Days]),
+        "CorrectedP90", PERCENTILEX.INC(ValidData, [@Days], 0.9),
+        "StatusImpactDays", IF(NOT ISBLANK(EligibleAvg), EligibleAvg - RawAvg),
+        "NegativeImpactDays", IF(ValidN > 0, CleanAvg - EligibleAvg),
+        "AbsoluteImpactDays", IF(ValidN > 0, ABS(CleanAvg - RawAvg)),
+        "RelativeImpactPct", IF(ValidN > 0, DIVIDE(CleanAvg - RawAvg, RawAvg)),
+        "ModelDifferenceDays", IF(ValidN > 0 && NOT ISBLANK(ModelAvg), ModelAvg - CleanAvg)
+    )
+)
+RETURN ADDCOLUMNS(Results, "Status",
+    IF(NOT ISBLANK([ModelDifferenceDays]) && ABS([ModelDifferenceDays]) <= 0.000001
+        && [ExcludedRecords] = [ExcludedByStatus] + [ExcludedNegative], "PASS", "FAIL"))
+ORDER BY [Measure]

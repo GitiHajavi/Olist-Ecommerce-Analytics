@@ -1,0 +1,267 @@
+EVALUATE
+
+// ============================================================
+// V07 - Logistics Statistical Validation
+// ============================================================
+
+// ------------------------------------------------------------
+// 01 - Valid Dispatch Population
+// ------------------------------------------------------------
+
+VAR DispatchData =
+    FILTER(
+        FactOrders,
+        NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+            && FactOrders[order_delivered_carrier_date]
+                >= FactOrders[order_purchase_timestamp]
+    )
+
+// ------------------------------------------------------------
+// 02 - Valid Processing Population
+// ------------------------------------------------------------
+
+VAR ProcessingData =
+    FILTER(
+        FactOrders,
+        NOT ISBLANK(FactOrders[order_approved_at])
+            && NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+            && FactOrders[order_delivered_carrier_date]
+                >= FactOrders[order_approved_at]
+    )
+
+// ------------------------------------------------------------
+// 03 - Valid Shipping Population
+// ------------------------------------------------------------
+
+VAR ShippingData =
+    FILTER(
+        FactOrders,
+        NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+            && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+            && FactOrders[order_delivered_customer_date]
+                >= FactOrders[order_delivered_carrier_date]
+    )
+
+// ------------------------------------------------------------
+// 04 - Valid Delivery Population
+// ------------------------------------------------------------
+
+VAR DeliveryData =
+    FILTER(
+        FactOrders,
+        FactOrders[order_status] = "delivered"
+            && NOT ISBLANK(FactOrders[order_purchase_timestamp])
+            && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+            && FactOrders[order_delivered_customer_date]
+                >= FactOrders[order_purchase_timestamp]
+    )
+
+// ------------------------------------------------------------
+// 05 - Validation Tests
+// ------------------------------------------------------------
+
+VAR Results =
+    UNION(
+
+        // Average Duration Validation
+
+        ROW(
+            "Test", "01 - AverageDispatchDays",
+            "Expected", 3.241404306345756,
+            "Actual", [AverageDispatchDays],
+            "Tolerance", 0.000001
+        ),
+
+        ROW(
+            "Test", "02 - AverageProcessingDays",
+            "Expected", 2.8591860562008566,
+            "Actual", [AverageProcessingDays],
+            "Tolerance", 0.000001
+        ),
+
+        ROW(
+            "Test", "03 - AverageShippingDays",
+            "Expected", 9.33355140968695,
+            "Actual", [AverageShippingDays],
+            "Tolerance", 0.000001
+        ),
+
+        // Valid Sample Size Validation
+
+        ROW(
+            "Test", "04 - Valid Dispatch Sample",
+            "Expected", 97492,
+            "Actual", COUNTROWS(DispatchData),
+            "Tolerance", 0
+        ),
+
+        ROW(
+            "Test", "05 - Valid Processing Sample",
+            "Expected", 96285,
+            "Actual", COUNTROWS(ProcessingData),
+            "Tolerance", 0
+        ),
+
+        ROW(
+            "Test", "06 - Valid Shipping Sample",
+            "Expected", 96452,
+            "Actual", COUNTROWS(ShippingData),
+            "Tolerance", 0
+        ),
+
+        // Negative Duration Exclusion Validation
+
+        ROW(
+            "Test", "07 - Excluded Negative Dispatch Records",
+            "Expected", 166,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(
+                            FactOrders[order_delivered_carrier_date]
+                        )
+                            && FactOrders[order_delivered_carrier_date]
+                                < FactOrders[order_purchase_timestamp]
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+
+        ROW(
+            "Test", "08 - Excluded Negative Processing Records",
+            "Expected", 1359,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(FactOrders[order_approved_at])
+                            && NOT ISBLANK(
+                                FactOrders[order_delivered_carrier_date]
+                            )
+                            && FactOrders[order_delivered_carrier_date]
+                                < FactOrders[order_approved_at]
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+
+        ROW(
+            "Test", "09 - Excluded Negative Shipping Records",
+            "Expected", 23,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(
+                            FactOrders[order_delivered_carrier_date]
+                        )
+                            && NOT ISBLANK(
+                                FactOrders[order_delivered_customer_date]
+                            )
+                            && FactOrders[order_delivered_customer_date]
+                                < FactOrders[order_delivered_carrier_date]
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+
+        // Source Record Preservation
+
+        ROW(
+            "Test", "10 - Source Records Preservation",
+            "Expected", 99441,
+            "Actual", COUNTROWS(FactOrders),
+            "Tolerance", 0
+        ),
+
+        // Delivery Duration Regression
+        // Delivered orders with valid timestamps only
+
+        ROW(
+            "Test", "11 - AverageDeliveryDays Regression",
+            "Expected", 12.558217098052003,
+            "Actual", [AverageDeliveryDays],
+            "Tolerance", 0.000001
+        ),
+
+        ROW(
+            "Test", "12 - MedianDeliveryDays Regression",
+            "Expected", 10.217476851852552,
+            "Actual", [MedianDeliveryDays],
+            "Tolerance", 0.000001
+        ),
+
+        ROW(
+            "Test", "13 - P90DeliveryDays Regression",
+            "Expected", 23.096377314814166,
+            "Actual", [P90DeliveryDays],
+            "Tolerance", 0.000001
+        ),
+
+        // Delivery Population Validation
+
+        ROW(
+            "Test", "14 - Valid Delivery Sample",
+            "Expected", 96470,
+            "Actual", COUNTROWS(DeliveryData) + 0,
+            "Tolerance", 0
+        ),
+
+        ROW(
+            "Test", "15 - Non-Delivered Orders With Delivery Date",
+            "Expected", 6,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[order_status] <> "delivered"
+                            && NOT ISBLANK(
+                                FactOrders[order_delivered_customer_date]
+                            )
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+
+        ROW(
+            "Test", "16 - Excluded Negative Delivery Records",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[order_status] = "delivered"
+                            && NOT ISBLANK(
+                                FactOrders[order_purchase_timestamp]
+                            )
+                            && NOT ISBLANK(
+                                FactOrders[order_delivered_customer_date]
+                            )
+                            && FactOrders[order_delivered_customer_date]
+                                < FactOrders[order_purchase_timestamp]
+                    )
+                ) + 0,
+            "Tolerance", 0
+        )
+    )
+
+// ------------------------------------------------------------
+// 06 - Validation Results
+// ------------------------------------------------------------
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference", [Actual] - [Expected],
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]

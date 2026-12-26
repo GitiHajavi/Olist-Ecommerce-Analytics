@@ -1,0 +1,115 @@
+
+EVALUATE
+
+VAR OrderData =
+    ADDCOLUMNS(
+        SUMMARIZE(
+            FactOrders,
+            FactOrders[order_id],
+            FactOrders[order_status]
+        ),
+        "@Sales",
+            COALESCE(
+                CALCULATE(SUM(FactOrderItems[price])),
+                0
+            ),
+        "@Freight",
+            COALESCE(
+                CALCULATE(SUM(FactOrderItems[freight_value])),
+                0
+            ),
+        "@Payments",
+            COALESCE(
+                CALCULATE(SUM(FactPayments[payment_value])),
+                0
+            ),
+        "@ItemCount",
+            COALESCE(
+                CALCULATE(COUNTROWS(FactOrderItems)),
+                0
+            ),
+        "@PaymentCount",
+            COALESCE(
+                CALCULATE(COUNTROWS(FactPayments)),
+                0
+            )
+    )
+
+VAR Reconciliation =
+    ADDCOLUMNS(
+        OrderData,
+        "@Difference",
+            ROUND(
+                [@Payments] - [@Sales] - [@Freight],
+                2
+            )
+    )
+
+VAR ClassifiedOrders =
+    ADDCOLUMNS(
+        Reconciliation,
+        "@Category",
+            SWITCH(
+                TRUE(),
+                ABS([@Difference]) <= 0.01,
+                    "Matched Within Tolerance",
+                [@ItemCount] = 0 && [@PaymentCount] = 0,
+                    "Missing Items and Payments",
+                [@ItemCount] = 0,
+                    "Missing Order Items",
+                [@PaymentCount] = 0,
+                    "Missing Payments",
+                [@Difference] > 0.01,
+                    "Payments Exceed Sales and Freight",
+                [@Difference] < -0.01,
+                    "Payments Below Sales and Freight",
+                "Other"
+            )
+    )
+
+VAR Results =
+    GROUPBY(
+        ClassifiedOrders,
+        FactOrders[order_status],
+        [@Category],
+        "Orders",
+            COUNTX(
+                CURRENTGROUP(),
+                FactOrders[order_id]
+            ),
+        "TotalSales",
+            SUMX(CURRENTGROUP(), [@Sales]),
+        "TotalFreight",
+            SUMX(CURRENTGROUP(), [@Freight]),
+        "TotalPayments",
+            SUMX(CURRENTGROUP(), [@Payments]),
+        "NetDiscrepancy",
+            SUMX(CURRENTGROUP(), [@Difference]),
+        "AbsoluteDiscrepancy",
+            SUMX(
+                CURRENTGROUP(),
+                ABS([@Difference])
+            ),
+        "MaximumAbsoluteDiscrepancy",
+            MAXX(
+                CURRENTGROUP(),
+                ABS([@Difference])
+            )
+    )
+
+RETURN
+    SELECTCOLUMNS(
+        Results,
+        "OrderStatus", FactOrders[order_status],
+        "DiscrepancyCategory", [@Category],
+        "Orders", [Orders],
+        "TotalSales", [TotalSales],
+        "TotalFreight", [TotalFreight],
+        "TotalPayments", [TotalPayments],
+        "NetDiscrepancy", [NetDiscrepancy],
+        "AbsoluteDiscrepancy", [AbsoluteDiscrepancy],
+        "MaximumAbsoluteDiscrepancy",
+            [MaximumAbsoluteDiscrepancy]
+    )
+
+ORDER BY [OrderStatus], [DiscrepancyCategory]

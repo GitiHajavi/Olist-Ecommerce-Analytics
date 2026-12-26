@@ -1,0 +1,6 @@
+duration,records_with_both_timestamps,negative_intervals,other_exclusions,valid_sample
+Approval,99281,0,0,99281
+Dispatch,97658,166,0,97492
+Processing,97644,1359,0,96285
+Shipping,96475,23,0,96452
+Delivery,96476,0,6,96470

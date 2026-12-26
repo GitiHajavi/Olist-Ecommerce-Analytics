@@ -1,0 +1,91 @@
+
+EVALUATE
+
+VAR Results =
+    UNION(
+        ROW(
+            "Measure", "TotalOrders",
+            "Expected", COUNTROWS(FactOrders),
+            "Actual", [TotalOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Measure", "TotalItemsOrdered",
+            "Expected", COUNTROWS(FactOrderItems),
+            "Actual", [TotalItemsOrdered],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Measure", "TotalSales",
+            "Expected", SUM(FactOrderItems[price]),
+            "Actual", [TotalSales],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Measure", "TotalFreight",
+            "Expected", SUM(FactOrderItems[freight_value]),
+            "Actual", [TotalFreight],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Measure", "TotalPayments",
+            "Expected", SUM(FactPayments[payment_value]),
+            "Actual", [TotalPayments],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Measure", "TotalCustomers",
+            "Expected",
+                COUNTROWS(
+                    DISTINCT(
+                        SELECTCOLUMNS(
+                            FactOrders,
+                            "UniqueCustomer",
+                            RELATED(DimCustomers[customer_unique_id])
+                        )
+                    )
+                ),
+            "Actual", [TotalCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Measure", "TotalActiveSellers",
+            "Expected", DISTINCTCOUNT(FactOrderItems[seller_id]),
+            "Actual", [TotalActiveSellers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Measure", "TotalUniqueProductsOrdered",
+            "Expected", DISTINCTCOUNT(FactOrderItems[product_id]),
+            "Actual", [TotalUniqueProductsOrdered],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Measure", "TotalReviews",
+            "Expected", COUNTROWS(FactReviews),
+            "Actual", [TotalReviews],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Measure", "AverageReviewScore",
+            "Expected", AVERAGE(FactReviews[review_score]),
+            "Actual", [AverageReviewScore],
+            "Tolerance", 0.01
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference", [Actual] - [Expected],
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Actual]) && ISBLANK([Expected]), "REVIEW",
+                ISBLANK([Actual]) || ISBLANK([Expected]), "FAIL",
+                ABS([Actual] - [Expected]) <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Measure]

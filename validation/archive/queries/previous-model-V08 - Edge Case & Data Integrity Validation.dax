@@ -1,0 +1,584 @@
+
+EVALUATE
+
+VAR EmptyOrderScope =
+    FILTER(
+        ALL(FactOrders[order_id]),
+        FALSE()
+    )
+
+VAR SingleOrderID =
+    MINX(
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+        ),
+        FactOrders[order_id]
+    )
+
+VAR SelectedDates =
+    FILTER(
+        ALL(DimDate[Date]),
+        DimDate[Date] IN {
+            DATE(2018, 1, 15),
+            DATE(2018, 3, 15)
+        }
+    )
+
+VAR SelectedCustomers =
+    DISTINCT(
+        SELECTCOLUMNS(
+            FILTER(
+                FactOrders,
+                FactOrders[PurchaseDate] IN {
+                    DATE(2018, 1, 15),
+                    DATE(2018, 3, 15)
+                }
+            ),
+            "@Customer",
+                RELATED(DimCustomers[customer_unique_id])
+        )
+    )
+
+VAR CustomerHistory =
+    GROUPBY(
+        SELECTCOLUMNS(
+            FactOrders,
+            "@Customer",
+                RELATED(DimCustomers[customer_unique_id]),
+            "@PurchaseDate",
+                FactOrders[PurchaseDate]
+        ),
+        [@Customer],
+        "@FirstPurchase",
+            MINX(CURRENTGROUP(), [@PurchaseDate])
+    )
+
+VAR DirectNewCustomers =
+    COUNTROWS(
+        FILTER(
+            CustomerHistory,
+            [@Customer] IN SelectedCustomers
+                && [@FirstPurchase] IN {
+                    DATE(2018, 1, 15),
+                    DATE(2018, 3, 15)
+                }
+        )
+    ) + 0
+
+VAR DirectReturningCustomers =
+    COUNTROWS(SelectedCustomers) - DirectNewCustomers
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - AOV Empty Context",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    ISBLANK(
+                        CALCULATE(
+                            [pAverageOrderValue],
+                            EmptyOrderScope
+                        )
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "02 - Delivery Rate Empty Context",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    ISBLANK(
+                        CALCULATE(
+                            [OrderDeliveryRate],
+                            EmptyOrderScope
+                        )
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "03 - Repeat Purchase Rate Empty Context",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    ISBLANK(
+                        CALCULATE(
+                            [RepeatPurchaseRate],
+                            EmptyOrderScope
+                        )
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "04 - FreightToSalesRatio Empty Context",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    ISBLANK(
+                        CALCULATE(
+                            [FreightToSalesRatio],
+                            EmptyOrderScope
+                        )
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "05 - TotalOrders Empty Context",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [TotalOrders],
+                        EmptyOrderScope
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "06 - SatisfactionGap Empty Context",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    ISBLANK(
+                        CALCULATE(
+                            [SatisfactionGap],
+                            EmptyOrderScope
+                        )
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "07 - Orphan Order Items",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactOrderItems[order_id]),
+                        DISTINCT(FactOrders[order_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "08 - Orphan Payments",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactPayments[order_id]),
+                        DISTINCT(FactOrders[order_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "09 - Orphan Reviews",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactReviews[order_id]),
+                        DISTINCT(FactOrders[order_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "10 - Orphan Customers",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactOrders[customer_id]),
+                        DISTINCT(DimCustomers[customer_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "11 - Orphan Products",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactOrderItems[product_id]),
+                        DISTINCT(DimProducts[product_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "12 - Orphan Sellers",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactOrderItems[seller_id]),
+                        DISTINCT(DimSellers[seller_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "13 - Duplicate Order IDs",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(FactOrders)
+                    - DISTINCTCOUNT(FactOrders[order_id]),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "14 - Duplicate Order Item Composite Keys",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(FactOrderItems)
+                    - COUNTROWS(
+                        SUMMARIZE(
+                            FactOrderItems,
+                            FactOrderItems[order_id],
+                            FactOrderItems[order_item_id]
+                        )
+                    ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "15 - Duplicate Payment Composite Keys",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(FactPayments)
+                    - COUNTROWS(
+                        SUMMARIZE(
+                            FactPayments,
+                            FactPayments[order_id],
+                            FactPayments[payment_sequential]
+                        )
+                    ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "16 - Duplicate Review Composite Keys",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(FactReviews)
+                    - COUNTROWS(
+                        SUMMARIZE(
+                            FactReviews,
+                            FactReviews[order_id],
+                            FactReviews[review_id]
+                        )
+                    ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "17 - Duplicate Customer IDs",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(DimCustomers)
+                    - DISTINCTCOUNT(DimCustomers[customer_id]),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "18 - Duplicate Product IDs",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(DimProducts)
+                    - DISTINCTCOUNT(DimProducts[product_id]),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "19 - Duplicate Seller IDs",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(DimSellers)
+                    - DISTINCTCOUNT(DimSellers[seller_id]),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "20 - Blank Unique Customer IDs",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        DimCustomers,
+                        ISBLANK(DimCustomers[customer_unique_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "21 - Blank Order IDs",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[order_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "22 - Blank Purchase Dates",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[PurchaseDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "23 - Delivered Orders Missing Delivery Date",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[order_status] = "delivered"
+                            && ISBLANK(FactOrders[DeliveryDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "24 - Missing Approval Dates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[ApprovalDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "25 - Missing Carrier Dates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[CarrierDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "26 - Missing Geographic Coordinates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrderItems,
+                        ISBLANK(
+                            RELATED(DimCustomers[customer_latitude])
+                        )
+                            || ISBLANK(
+                                RELATED(DimCustomers[customer_longitude])
+                            )
+                            || ISBLANK(
+                                RELATED(DimSellers[seller_latitude])
+                            )
+                            || ISBLANK(
+                                RELATED(DimSellers[seller_longitude])
+                            )
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "27 - Invalid Geographic Coordinates",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrderItems,
+                        ABS(
+                            RELATED(DimCustomers[customer_latitude])
+                        ) > 90
+                            || ABS(
+                                RELATED(DimSellers[seller_latitude])
+                            ) > 90
+                            || ABS(
+                                RELATED(DimCustomers[customer_longitude])
+                            ) > 180
+                            || ABS(
+                                RELATED(DimSellers[seller_longitude])
+                            ) > 180
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "28 - Invalid Review Scores",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactReviews,
+                        NOT(
+                            FactReviews[review_score]
+                                IN {1, 2, 3, 4, 5}
+                        )
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "29 - Single Order Context",
+            "Expected", 1,
+            "Actual",
+                CALCULATE(
+                    [TotalOrders],
+                    FactOrders[order_id] = SingleOrderID
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "30 - Single Order Customer Count",
+            "Expected", 1,
+            "Actual",
+                CALCULATE(
+                    [TotalCustomers],
+                    FactOrders[order_id] = SingleOrderID
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "31 - Single Order Repeat Customers",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [RepeatCustomers],
+                        FactOrders[order_id] = SingleOrderID
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "32 - Non-Contiguous Dates NewCustomers",
+            "Expected", DirectNewCustomers,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [NewCustomers],
+                        SelectedDates
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "33 - Non-Contiguous Dates ReturningCustomers",
+            "Expected", DirectReturningCustomers,
+            "Actual",
+                COALESCE(
+                    CALCULATE(
+                        [ReturningCustomers],
+                        SelectedDates
+                    ),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "34 - Category Rank Grand Total Blank",
+            "Expected", 1,
+            "Actual",
+                INT(ISBLANK([CategorySalesRank])),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "35 - Seller Rank Grand Total Blank",
+            "Expected", 1,
+            "Actual",
+                INT(ISBLANK([SellerSalesRank])),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "36 - Minimum Category Rank",
+            "Expected", 1,
+            "Actual",
+                MINX(
+                    VALUES(DimProducts[product_category_name_english]),
+                    CALCULATE([CategorySalesRank])
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "37 - Minimum Seller Rank",
+            "Expected", 1,
+            "Actual",
+                MINX(
+                    VALUES(DimSellers[seller_id]),
+                    CALCULATE([SellerSalesRank])
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "38 - Invalid InterstateOrderRate",
+            "Expected", 0,
+            "Actual",
+                INT(
+                    ISBLANK([InterstateOrderRate])
+                        || [InterstateOrderRate] < 0
+                        || [InterstateOrderRate] > 1
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "39 - Invalid AverageReviewScore",
+            "Expected", 0,
+            "Actual",
+                INT(
+                    ISBLANK([AverageReviewScore])
+                        || [AverageReviewScore] < 1
+                        || [AverageReviewScore] > 5
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "40 - Invalid SatisfactionGap",
+            "Expected", 0,
+            "Actual",
+                INT(
+                    ISBLANK([SatisfactionGap])
+                        || ABS([SatisfactionGap]) > 4
+                ),
+            "Tolerance", 0
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference",
+            IF(
+                NOT ISBLANK([Expected])
+                    && NOT ISBLANK([Actual]),
+                [Actual] - [Expected]
+            ),
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Expected]), "INFO",
+                ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]

@@ -1,0 +1,86 @@
+// Home table: M02 - Order Performance
+// 12 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+TotalOrders =
+    COUNTROWS(FactOrders)
+
+TotalItemsOrdered =
+    COUNTROWS(FactOrderItems)
+
+DeliveredOrders =
+    CALCULATE(
+        [TotalOrders],
+        KEEPFILTERS(
+            FactOrders[order_status] = "delivered"
+        )
+    )
+
+OrderDeliveryRate =
+    DIVIDE(
+        [DeliveredOrders],
+        [TotalOrders]
+    )
+
+CanceledOrders =
+    CALCULATE(
+        [TotalOrders],
+        KEEPFILTERS(
+            FactOrders[order_status] = "canceled"
+        )
+    )
+
+UnavailableOrders =
+    CALCULATE(
+        [TotalOrders],
+        KEEPFILTERS(
+            FactOrders[order_status] = "unavailable"
+        )
+    )
+
+PendingOrders =
+    CALCULATE(
+        [TotalOrders],
+        KEEPFILTERS(
+            FactOrders[order_status] IN {
+                "created",
+                "approved",
+                "processing",
+                "invoiced",
+                "shipped"
+            }
+        )
+    )
+
+CancellationRate =
+    DIVIDE(
+        [CanceledOrders],
+        [TotalOrders]
+    )
+
+UnavailableRate =
+    DIVIDE(
+        [UnavailableOrders],
+        [TotalOrders]
+    )
+
+PendingOrderRate =
+    DIVIDE(
+        [PendingOrders],
+        [TotalOrders]
+    )
+
+AverageItemsPerOrder =
+    DIVIDE(
+        [TotalItemsOrdered],
+        [TotalOrders]
+    )
+
+OrderStatusShare =
+    DIVIDE(
+        [TotalOrders],
+        CALCULATE(
+            [TotalOrders],
+            REMOVEFILTERS(FactOrders[order_status])
+        )
+    )

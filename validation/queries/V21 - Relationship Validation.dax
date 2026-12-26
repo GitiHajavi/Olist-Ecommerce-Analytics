@@ -1,0 +1,420 @@
+// ==================================================
+// V21.1 - Relationship Metadata Inventory
+// ==================================================
+
+EVALUATE
+
+INFO.VIEW.RELATIONSHIPS()
+
+
+
+
+
+
+
+// ==================================================
+// V21.2 - Relationship Configuration Validation
+// ==================================================
+
+EVALUATE
+
+VAR Relationships =
+    INFO.VIEW.RELATIONSHIPS()
+
+VAR ExpectedRelationships =
+    DATATABLE(
+        "FromTableName", STRING,
+        "FromColumnName", STRING,
+        "ToTableName", STRING,
+        "ToColumnName", STRING,
+        "ActiveFlag", INTEGER,
+        {
+            {"FactOrders", "customer_id",
+             "DimCustomers", "customer_id", 1},
+
+            {"FactOrders", "PurchaseDate",
+             "DimDate", "Date", 1},
+
+            {"FactOrders", "ApprovalDate",
+             "DimDate", "Date", 0},
+
+            {"FactOrders", "CarrierDate",
+             "DimDate", "Date", 0},
+
+            {"FactOrders", "DeliveryDate",
+             "DimDate", "Date", 0},
+
+            {"FactOrders", "EstimatedDeliveryDate",
+             "DimDate", "Date", 0},
+
+            {"FactReviews", "order_id",
+             "FactOrders", "order_id", 1},
+
+            {"FactPayments", "order_id",
+             "FactOrders", "order_id", 1},
+
+            {"FactOrderItems", "order_id",
+             "FactOrders", "order_id", 1},
+
+            {"FactOrderItems", "product_id",
+             "DimProducts", "product_id", 1},
+
+            {"FactOrderItems", "seller_id",
+             "DimSellers", "seller_id", 1}
+        }
+    )
+
+VAR ActualRelationships =
+    SELECTCOLUMNS(
+        Relationships,
+        "FromTableName", [FromTable],
+        "FromColumnName", [FromColumn],
+        "ToTableName", [ToTable],
+        "ToColumnName", [ToColumn],
+        "ActiveFlag", IF([IsActive], 1, 0)
+    )
+
+VAR TotalRelationships =
+    COUNTROWS(Relationships)
+
+VAR ActiveRelationships =
+    COALESCE(
+        COUNTROWS(
+            FILTER(Relationships, [IsActive])
+        ),
+        0
+    )
+
+VAR InactiveRelationships =
+    TotalRelationships - ActiveRelationships
+
+VAR MissingRelationships =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(
+                ExpectedRelationships,
+                ActualRelationships
+            )
+        ),
+        0
+    )
+
+VAR UnexpectedRelationships =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(
+                ActualRelationships,
+                ExpectedRelationships
+            )
+        ),
+        0
+    )
+
+VAR InvalidCardinality =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                Relationships,
+                [FromCardinality] <> "Many"
+                    || [ToCardinality] <> "One"
+            )
+        ),
+        0
+    )
+
+VAR InvalidCrossFiltering =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                Relationships,
+                [CrossFilteringBehavior] <> "OneDirection"
+            )
+        ),
+        0
+    )
+
+VAR InvalidState =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                Relationships,
+                [State] <> "Ready"
+            )
+        ),
+        0
+    )
+
+VAR InvalidSecurityFiltering =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                Relationships,
+                [SecurityFilteringBehavior] <> "Single"
+            )
+        ),
+        0
+    )
+
+VAR UnexpectedRelyOnRI =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                Relationships,
+                [RelyOnReferentialIntegrity] = TRUE()
+            )
+        ),
+        0
+    )
+
+RETURN
+    ROW(
+        "Test", "Relationship Configuration",
+        "TotalRelationships", TotalRelationships,
+        "ActiveRelationships", ActiveRelationships,
+        "InactiveRelationships", InactiveRelationships,
+        "MissingRelationships", MissingRelationships,
+        "UnexpectedRelationships", UnexpectedRelationships,
+        "InvalidCardinality", InvalidCardinality,
+        "InvalidCrossFiltering", InvalidCrossFiltering,
+        "InvalidState", InvalidState,
+        "InvalidSecurityFiltering", InvalidSecurityFiltering,
+        "UnexpectedRelyOnRI", UnexpectedRelyOnRI,
+        "Status",
+            IF(
+                TotalRelationships = 11
+                    && ActiveRelationships = 7
+                    && InactiveRelationships = 4
+                    && MissingRelationships = 0
+                    && UnexpectedRelationships = 0
+                    && InvalidCardinality = 0
+                    && InvalidCrossFiltering = 0
+                    && InvalidState = 0
+                    && InvalidSecurityFiltering = 0
+                    && UnexpectedRelyOnRI = 0,
+                "PASS",
+                "FAIL"
+            )
+    )
+
+
+
+
+// ==================================================
+// V21.3 - Referential Integrity Validation
+// ==================================================
+//
+// Validates all 11 relationship key mappings.
+//
+// Blank foreign keys are excluded from orphan
+// detection because missing event timestamps
+// may be legitimate.
+//
+// ==================================================
+
+EVALUATE
+
+VAR CustomerKeys =
+    EXCEPT(
+        DISTINCT(FactOrders[customer_id]),
+        DISTINCT(DimCustomers[customer_id])
+    )
+
+VAR ItemOrderKeys =
+    EXCEPT(
+        DISTINCT(FactOrderItems[order_id]),
+        DISTINCT(FactOrders[order_id])
+    )
+
+VAR PaymentOrderKeys =
+    EXCEPT(
+        DISTINCT(FactPayments[order_id]),
+        DISTINCT(FactOrders[order_id])
+    )
+
+VAR ReviewOrderKeys =
+    EXCEPT(
+        DISTINCT(FactReviews[order_id]),
+        DISTINCT(FactOrders[order_id])
+    )
+
+VAR ProductKeys =
+    EXCEPT(
+        DISTINCT(FactOrderItems[product_id]),
+        DISTINCT(DimProducts[product_id])
+    )
+
+VAR SellerKeys =
+    EXCEPT(
+        DISTINCT(FactOrderItems[seller_id]),
+        DISTINCT(DimSellers[seller_id])
+    )
+
+VAR PurchaseDateKeys =
+    EXCEPT(
+        DISTINCT(FactOrders[PurchaseDate]),
+        DISTINCT(DimDate[Date])
+    )
+
+VAR ApprovalDateKeys =
+    EXCEPT(
+        DISTINCT(FactOrders[ApprovalDate]),
+        DISTINCT(DimDate[Date])
+    )
+
+VAR CarrierDateKeys =
+    EXCEPT(
+        DISTINCT(FactOrders[CarrierDate]),
+        DISTINCT(DimDate[Date])
+    )
+
+VAR DeliveryDateKeys =
+    EXCEPT(
+        DISTINCT(FactOrders[DeliveryDate]),
+        DISTINCT(DimDate[Date])
+    )
+
+VAR EstimatedDateKeys =
+    EXCEPT(
+        DISTINCT(FactOrders[EstimatedDeliveryDate]),
+        DISTINCT(DimDate[Date])
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - Customer Key Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(CustomerKeys,
+                            NOT ISBLANK([customer_id]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "02 - Item Order Key Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(ItemOrderKeys,
+                            NOT ISBLANK([order_id]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "03 - Payment Order Key Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(PaymentOrderKeys,
+                            NOT ISBLANK([order_id]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "04 - Review Order Key Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(ReviewOrderKeys,
+                            NOT ISBLANK([order_id]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "05 - Product Key Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(ProductKeys,
+                            NOT ISBLANK([product_id]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "06 - Seller Key Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(SellerKeys,
+                            NOT ISBLANK([seller_id]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "07 - Purchase Date Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(PurchaseDateKeys,
+                            NOT ISBLANK([PurchaseDate]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "08 - Approval Date Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(ApprovalDateKeys,
+                            NOT ISBLANK([ApprovalDate]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "09 - Carrier Date Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(CarrierDateKeys,
+                            NOT ISBLANK([CarrierDate]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "10 - Delivery Date Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(DeliveryDateKeys,
+                            NOT ISBLANK([DeliveryDate]))
+                    ), 0
+                )
+        ),
+        ROW(
+            "Test", "11 - Estimated Date Integrity",
+            "Expected", 0,
+            "Actual",
+                COALESCE(
+                    COUNTROWS(
+                        FILTER(EstimatedDateKeys,
+                            NOT ISBLANK([EstimatedDeliveryDate]))
+                    ), 0
+                )
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference", [Actual] - [Expected],
+        "Status",
+            IF(
+                [Actual] = [Expected],
+                "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]
+

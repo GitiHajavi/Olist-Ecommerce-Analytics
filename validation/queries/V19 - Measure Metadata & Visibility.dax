@@ -1,0 +1,256 @@
+-- ==================================================
+-- V19 - Measure Metadata, Visibility & Naming Validation
+-- ==================================================
+
+
+-- ==================================================
+-- V19.1 - Measure Metadata & Visibility
+-- ==================================================
+
+EVALUATE
+
+VAR AllMeasures =
+    INFO.VIEW.MEASURES()
+
+VAR ExpectedHidden = {
+    "IsFullSalesTrendMonth",
+    "OrdersWithItems",
+    "OrdersWithoutItems",
+    "OrdersWithPayments",
+    "OrdersWithoutPayments",
+    "OrdersWithReviews",
+    "OrdersWithoutReviews"
+}
+
+VAR ActualHidden =
+    SELECTCOLUMNS(
+        FILTER(
+            AllMeasures,
+            [IsHidden] = TRUE()
+        ),
+        "Measure", [Name]
+    )
+
+VAR TotalMeasures =
+    COUNTROWS(AllMeasures)
+
+VAR MissingDescriptions =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                AllMeasures,
+                ISBLANK([Description])
+                    || LEN(TRIM([Description])) = 0
+            )
+        ),
+        0
+    )
+
+VAR MissingDisplayFolders =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                AllMeasures,
+                ISBLANK([DisplayFolder])
+                    || LEN(TRIM([DisplayFolder])) = 0
+            )
+        ),
+        0
+    )
+
+VAR HiddenMeasures =
+    COALESCE(
+        COUNTROWS(ActualHidden),
+        0
+    )
+
+VAR VisibleMeasures =
+    TotalMeasures - HiddenMeasures
+
+VAR UnexpectedHiddenMeasures =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(
+                ActualHidden,
+                ExpectedHidden
+            )
+        ),
+        0
+    )
+
+VAR MissingHiddenMeasures =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(
+                ExpectedHidden,
+                ActualHidden
+            )
+        ),
+        0
+    )
+
+RETURN
+    ROW(
+        "TotalMeasures",
+            TotalMeasures,
+
+        "MissingDescriptions",
+            MissingDescriptions,
+
+        "MissingDisplayFolders",
+            MissingDisplayFolders,
+
+        "HiddenMeasures",
+            HiddenMeasures,
+
+        "VisibleMeasures",
+            VisibleMeasures,
+
+        "UnexpectedHiddenMeasures",
+            UnexpectedHiddenMeasures,
+
+        "MissingHiddenMeasures",
+            MissingHiddenMeasures,
+
+        "Status",
+            IF(
+                TotalMeasures = 91
+                    && MissingDescriptions = 0
+                    && MissingDisplayFolders = 0
+                    && HiddenMeasures = 7
+                    && VisibleMeasures = 84
+                    && UnexpectedHiddenMeasures = 0
+                    && MissingHiddenMeasures = 0,
+                "PASS",
+                "FAIL"
+            )
+    )
+
+
+-- ==================================================
+-- V19.2 - Naming & AOV Regression
+-- ==================================================
+
+EVALUATE
+
+VAR AllMeasures =
+    INFO.VIEW.MEASURES()
+
+VAR TotalMeasures =
+    COUNTROWS(AllMeasures)
+
+VAR OldNameCount =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                AllMeasures,
+                [Name] = "pAverageOrderValue"
+            )
+        ),
+        0
+    )
+
+VAR NewNameCount =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                AllMeasures,
+                [Name] = "AverageOrderValue"
+            )
+        ),
+        0
+    )
+
+VAR ExpectedAOV =
+    DIVIDE(
+        SUM(FactOrderItems[price]),
+        COUNTROWS(FactOrders)
+    )
+
+VAR ActualAOV =
+    [AverageOrderValue]
+
+VAR Tolerance =
+    0.01
+
+VAR Difference =
+    IF(
+        NOT ISBLANK(ExpectedAOV)
+            && NOT ISBLANK(ActualAOV),
+        ActualAOV - ExpectedAOV
+    )
+
+RETURN
+    ROW(
+        "TotalMeasures",
+            TotalMeasures,
+
+        "OldNameCount",
+            OldNameCount,
+
+        "NewNameCount",
+            NewNameCount,
+
+        "ExpectedAOV",
+            ExpectedAOV,
+
+        "ActualAOV",
+            ActualAOV,
+
+        "Tolerance",
+            Tolerance,
+
+        "Difference",
+            Difference,
+
+        "Status",
+            IF(
+                TotalMeasures = 91
+                    && OldNameCount = 0
+                    && NewNameCount = 1
+                    && NOT ISBLANK(ExpectedAOV)
+                    && NOT ISBLANK(ActualAOV)
+                    && ABS(Difference) <= Tolerance,
+                "PASS",
+                "FAIL"
+            )
+    )
+
+
+-- ==================================================
+-- Validation Documentation
+-- ==================================================
+--
+-- Purpose:
+-- Validates measure metadata completeness,
+-- technical measure visibility, naming consistency,
+-- and AOV calculation following measure renaming.
+--
+-- Approved metadata baseline:
+-- Total measures: 91
+-- Visible measures: 84
+-- Hidden measures: 7
+-- Missing descriptions: 0
+-- Missing display folders: 0
+--
+-- Naming correction:
+-- Previous name: pAverageOrderValue
+-- Revised name: AverageOrderValue
+--
+-- The previous name is intentionally retained
+-- as a text literal for metadata validation.
+--
+-- AOV reference:
+-- Total merchandise value divided by the total
+-- number of registered orders, excluding freight.
+--
+-- AOV tolerance: 0.01 BRL
+--
+-- PASS requires all conditions within each
+-- validation block to be satisfied.
+--
+-- This query validates the current semantic model.
+-- It does not modify source data, relationships,
+-- measure expressions, or report visuals.
+--
+-- ==================================================

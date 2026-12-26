@@ -1,0 +1,581 @@
+
+EVALUATE
+
+VAR CalendarMin = MIN(DimDate[Date])
+VAR CalendarMax = MAX(DimDate[Date])
+VAR TestDate = DATE(2018, 5, 15)
+
+VAR TestMonth =
+    FILTER(
+        ALL(DimDate),
+        DimDate[Date] >= DATE(2018, 5, 1)
+            && DimDate[Date] <= DATE(2018, 5, 31)
+    )
+
+VAR PreviousMonthOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2018, 4, 1)
+            && FactOrders[PurchaseDate] <= DATE(2018, 4, 30)
+    )
+
+VAR CurrentMonthOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2018, 5, 1)
+            && FactOrders[PurchaseDate] <= DATE(2018, 5, 31)
+    )
+
+VAR PreviousYearOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2017, 5, 1)
+            && FactOrders[PurchaseDate] <= DATE(2017, 5, 31)
+    )
+
+VAR PreviousMonthSales =
+    CALCULATE(
+        SUM(FactOrderItems[price]),
+        PreviousMonthOrders
+    )
+
+VAR CurrentMonthSales =
+    CALCULATE(
+        SUM(FactOrderItems[price]),
+        CurrentMonthOrders
+    )
+
+VAR PreviousYearSales =
+    CALCULATE(
+        SUM(FactOrderItems[price]),
+        PreviousYearOrders
+    )
+
+VAR MTDOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2018, 5, 1)
+            && FactOrders[PurchaseDate] <= TestDate
+    )
+
+VAR QTDOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2018, 4, 1)
+            && FactOrders[PurchaseDate] <= TestDate
+    )
+
+VAR YTDOrders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] >= DATE(2018, 1, 1)
+            && FactOrders[PurchaseDate] <= TestDate
+    )
+
+VAR Rolling30Orders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] > TestDate - 30
+            && FactOrders[PurchaseDate] <= TestDate
+    )
+
+VAR Rolling90Orders =
+    FILTER(
+        ALL(FactOrders),
+        FactOrders[PurchaseDate] > TestDate - 90
+            && FactOrders[PurchaseDate] <= TestDate
+    )
+
+VAR Rolling30Sales =
+    CALCULATE(
+        SUM(FactOrderItems[price]),
+        Rolling30Orders
+    )
+
+VAR Rolling90Sales =
+    CALCULATE(
+        SUM(FactOrderItems[price]),
+        Rolling90Orders
+    )
+
+VAR AllOrderDates =
+    UNION(
+        SELECTCOLUMNS(
+            FactOrders,
+            "OrderDate", FactOrders[PurchaseDate]
+        ),
+        SELECTCOLUMNS(
+            FactOrders,
+            "OrderDate", FactOrders[ApprovalDate]
+        ),
+        SELECTCOLUMNS(
+            FactOrders,
+            "OrderDate", FactOrders[CarrierDate]
+        ),
+        SELECTCOLUMNS(
+            FactOrders,
+            "OrderDate", FactOrders[DeliveryDate]
+        ),
+        SELECTCOLUMNS(
+            FactOrders,
+            "OrderDate", FactOrders[EstimatedDeliveryDate]
+        )
+    )
+
+VAR ValidOrderDates =
+    FILTER(
+        AllOrderDates,
+        NOT ISBLANK([OrderDate])
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - Calendar Continuity",
+            "Expected", INT(CalendarMax - CalendarMin) + 1,
+            "Actual", COUNTROWS(DimDate),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "02 - Calendar Uniqueness",
+            "Expected", COUNTROWS(DimDate),
+            "Actual", DISTINCTCOUNT(DimDate[Date]),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "03 - Calendar Blank Dates",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        DimDate,
+                        ISBLANK(DimDate[Date])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "04 - Calendar Start Boundary",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    CalendarMin =
+                        DATE(
+                            YEAR(MINX(ValidOrderDates, [OrderDate])),
+                            1,
+                            1
+                        )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "05 - Calendar End Boundary",
+            "Expected", 1,
+            "Actual",
+                INT(
+                    CalendarMax =
+                        DATE(
+                            YEAR(MAXX(ValidOrderDates, [OrderDate])),
+                            12,
+                            31
+                        )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "06 - Order Dates Outside Calendar",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        ValidOrderDates,
+                        [OrderDate] < CalendarMin
+                            || [OrderDate] > CalendarMax
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "07 - Active Purchase Date",
+            "Expected", COUNTROWS(CurrentMonthOrders),
+            "Actual",
+                CALCULATE([TotalOrders], TestMonth),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "08 - OrdersPreviousMonth",
+            "Expected", COUNTROWS(PreviousMonthOrders),
+            "Actual",
+                CALCULATE([OrdersPreviousMonth], TestMonth),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "09 - SalesPreviousMonth",
+            "Expected", PreviousMonthSales,
+            "Actual",
+                CALCULATE([SalesPreviousMonth], TestMonth),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "10 - SalesPreviousYear",
+            "Expected", PreviousYearSales,
+            "Actual",
+                CALCULATE([SalesPreviousYear], TestMonth),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "11 - OrdersMoMGrowth",
+            "Expected",
+                DIVIDE(
+                    COUNTROWS(CurrentMonthOrders)
+                        - COUNTROWS(PreviousMonthOrders),
+                    COUNTROWS(PreviousMonthOrders)
+                ),
+            "Actual",
+                CALCULATE([OrdersMoMGrowth], TestMonth),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "12 - SalesMoMGrowth",
+            "Expected",
+                DIVIDE(
+                    CurrentMonthSales - PreviousMonthSales,
+                    PreviousMonthSales
+                ),
+            "Actual",
+                CALCULATE([SalesMoMGrowth], TestMonth),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "13 - SalesYoYGrowth",
+            "Expected",
+                DIVIDE(
+                    CurrentMonthSales - PreviousYearSales,
+                    PreviousYearSales
+                ),
+            "Actual",
+                CALCULATE([SalesYoYGrowth], TestMonth),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "14 - OrdersMTD",
+            "Expected", COUNTROWS(MTDOrders),
+            "Actual",
+                CALCULATE(
+                    [OrdersMTD],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "15 - OrdersQTD",
+            "Expected", COUNTROWS(QTDOrders),
+            "Actual",
+                CALCULATE(
+                    [OrdersQTD],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "16 - OrdersYTD",
+            "Expected", COUNTROWS(YTDOrders),
+            "Actual",
+                CALCULATE(
+                    [OrdersYTD],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "17 - SalesMTD",
+            "Expected",
+                CALCULATE(
+                    SUM(FactOrderItems[price]),
+                    MTDOrders
+                ),
+            "Actual",
+                CALCULATE(
+                    [SalesMTD],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "18 - SalesQTD",
+            "Expected",
+                CALCULATE(
+                    SUM(FactOrderItems[price]),
+                    QTDOrders
+                ),
+            "Actual",
+                CALCULATE(
+                    [SalesQTD],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "19 - SalesYTD",
+            "Expected",
+                CALCULATE(
+                    SUM(FactOrderItems[price]),
+                    YTDOrders
+                ),
+            "Actual",
+                CALCULATE(
+                    [SalesYTD],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "20 - SalesRolling30Days",
+            "Expected", Rolling30Sales,
+            "Actual",
+                CALCULATE(
+                    [SalesRolling30Days],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "21 - SalesRolling90Days",
+            "Expected", Rolling90Sales,
+            "Actual",
+                CALCULATE(
+                    [SalesRolling90Days],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "22 - AverageDailySalesRolling30Days",
+            "Expected", DIVIDE(Rolling30Sales, 30),
+            "Actual",
+                CALCULATE(
+                    [AverageDailySalesRolling30Days],
+                    DimDate[Date] = TestDate
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "23 - OrdersByApprovalDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[ApprovalDate] >= DATE(2018, 5, 1)
+                            && FactOrders[ApprovalDate] <= DATE(2018, 5, 31)
+                    )
+                ),
+            "Actual",
+                CALCULATE([OrdersByApprovalDate], TestMonth),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "24 - OrdersByCarrierDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[CarrierDate] >= DATE(2018, 5, 1)
+                            && FactOrders[CarrierDate] <= DATE(2018, 5, 31)
+                    )
+                ),
+            "Actual",
+                CALCULATE([OrdersByCarrierDate], TestMonth),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "25 - OrdersByDeliveryDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[DeliveryDate] >= DATE(2018, 5, 1)
+                            && FactOrders[DeliveryDate] <= DATE(2018, 5, 31)
+                    )
+                ),
+            "Actual",
+                CALCULATE([OrdersByDeliveryDate], TestMonth),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "26 - OrdersByEstimatedDeliveryDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        FactOrders[EstimatedDeliveryDate] >= DATE(2018, 5, 1)
+                            && FactOrders[EstimatedDeliveryDate] <= DATE(2018, 5, 31)
+                    )
+                ),
+            "Actual",
+                CALCULATE(
+                    [OrdersByEstimatedDeliveryDate],
+                    TestMonth
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "27 - Unfiltered OrdersByApprovalDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(FactOrders[ApprovalDate])
+                    )
+                ),
+            "Actual", [OrdersByApprovalDate],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "28 - Unfiltered OrdersByCarrierDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(FactOrders[CarrierDate])
+                    )
+                ),
+            "Actual", [OrdersByCarrierDate],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "29 - Unfiltered OrdersByDeliveryDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(FactOrders[DeliveryDate])
+                    )
+                ),
+            "Actual", [OrdersByDeliveryDate],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "30 - Unfiltered OrdersByEstimatedDeliveryDate",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        NOT ISBLANK(FactOrders[EstimatedDeliveryDate])
+                    )
+                ),
+            "Actual", [OrdersByEstimatedDeliveryDate],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "31 - Unfiltered SalesRolling30Days",
+            "Expected",
+                CALCULATE(
+                    SUM(FactOrderItems[price]),
+                    FILTER(
+                        ALL(FactOrders),
+                        FactOrders[PurchaseDate] > CalendarMax - 30
+                            && FactOrders[PurchaseDate] <= CalendarMax
+                    )
+                ),
+            "Actual", [SalesRolling30Days],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "32 - Unfiltered SalesRolling90Days",
+            "Expected",
+                CALCULATE(
+                    SUM(FactOrderItems[price]),
+                    FILTER(
+                        ALL(FactOrders),
+                        FactOrders[PurchaseDate] > CalendarMax - 90
+                            && FactOrders[PurchaseDate] <= CalendarMax
+                    )
+                ),
+            "Actual", [SalesRolling90Days],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "33 - Calendar Days After Last Purchase",
+            "Expected", BLANK(),
+            "Actual",
+                INT(
+                    CalendarMax - MAX(FactOrders[PurchaseDate])
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "34 - Missing Approval Dates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[ApprovalDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "35 - Missing Carrier Dates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[CarrierDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "36 - Missing Delivery Dates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[DeliveryDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "37 - Missing Estimated Delivery Dates",
+            "Expected", BLANK(),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrders,
+                        ISBLANK(FactOrders[EstimatedDeliveryDate])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference",
+            IF(
+                NOT ISBLANK([Expected])
+                    && NOT ISBLANK([Actual]),
+                [Actual] - [Expected]
+            ),
+        "Status",
+            SWITCH(
+                TRUE(),
+                LEFT([Test], 2) IN {
+                    "33", "34", "35", "36", "37"
+                }, "INFO",
+                ISBLANK([Expected])
+                    && ISBLANK([Actual]), "PASS",
+                ISBLANK([Expected])
+                    || ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]

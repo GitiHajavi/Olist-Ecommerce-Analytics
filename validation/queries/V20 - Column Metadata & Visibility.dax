@@ -1,0 +1,406 @@
+
+/*
+==================================================
+V20 - Column Metadata & Visibility
+==================================================
+
+Purpose:
+Validate the final column metadata configuration
+of the Olist Brazil semantic model.
+
+Scope:
+- Column metadata inventory
+- Technical column visibility
+- Description coverage
+- Default summarization
+- Sort-by-column configuration
+
+Expected configuration:
+- 95 total columns
+- 80 user-defined columns
+- 62 visible user-defined columns
+- 18 hidden technical columns
+- 15 hidden system-generated columns
+- 100% user-defined column description coverage
+
+All queries are read-only.
+No model objects or data are modified.
+
+==================================================
+*/
+
+
+// ==================================================
+// V20.1 - Column Metadata Inventory
+// ==================================================
+
+EVALUATE
+
+SELECTCOLUMNS(
+    INFO.VIEW.COLUMNS(),
+    "Table", [Table],
+    "Column", [Name],
+    "Data Type", [DataType],
+    "Is Hidden", [IsHidden],
+    "Description", [Description],
+    "Sort By Column", [SortByColumn],
+    "Summarize By", [SummarizeBy]
+)
+
+ORDER BY
+    [Table],
+    [Column]
+
+
+// ==================================================
+// V20.2 - Final Column Visibility Validation
+// ==================================================
+
+EVALUATE
+
+VAR AllColumns =
+    INFO.VIEW.COLUMNS()
+
+VAR UserColumns =
+    FILTER(
+        AllColumns,
+        LEFT([Name], 10) <> "RowNumber-"
+    )
+
+VAR SystemColumns =
+    FILTER(
+        AllColumns,
+        LEFT([Name], 10) = "RowNumber-"
+    )
+
+VAR ExpectedHidden =
+    DATATABLE(
+        "TableName", STRING,
+        "ColumnName", STRING,
+        {
+            // Technical date columns
+            {"DimDate", "IsSalesTrendEligibleMonth"},
+            {"DimDate", "ISOYearWeekSort"},
+            {"DimDate", "YearMonthSort"},
+
+            // Relationship keys
+            {"FactOrders", "customer_id"},
+            {"FactOrderItems", "product_id"},
+            {"FactOrderItems", "seller_id"},
+
+            // Date relationship aliases
+            {"FactOrders", "PurchaseDate"},
+            {"FactOrders", "ApprovalDate"},
+            {"FactOrders", "CarrierDate"},
+            {"FactOrders", "DeliveryDate"},
+            {"FactOrders", "EstimatedDeliveryDate"},
+
+            // Measure-table placeholder columns
+            {"M01 - Sales & Revenue", "Column"},
+            {"M02 - Order Performance", "Column"},
+            {"M03 - Logistics & Delivery", "Column"},
+            {"M04 - Customer Behavior", "Column"},
+            {"M05 - Customer Satisfaction", "Column"},
+            {"M06 - Time Intelligence", "Column"},
+            {"M07 - KPI Validation", "Column"}
+        }
+    )
+
+VAR ActualHidden =
+    SELECTCOLUMNS(
+        FILTER(
+            UserColumns,
+            [IsHidden] = TRUE()
+        ),
+        "TableName", [Table],
+        "ColumnName", [Name]
+    )
+
+VAR TotalColumnCount =
+    COUNTROWS(AllColumns)
+
+VAR UserColumnCount =
+    COUNTROWS(UserColumns)
+
+VAR HiddenColumnCount =
+    COALESCE(COUNTROWS(ActualHidden), 0)
+
+VAR VisibleColumnCount =
+    UserColumnCount - HiddenColumnCount
+
+VAR MissingHiddenColumns =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(ExpectedHidden, ActualHidden)
+        ),
+        0
+    )
+
+VAR UnexpectedHiddenColumns =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(ActualHidden, ExpectedHidden)
+        ),
+        0
+    )
+
+VAR SystemColumnCount =
+    COUNTROWS(SystemColumns)
+
+VAR VisibleSystemColumns =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                SystemColumns,
+                [IsHidden] = FALSE()
+            )
+        ),
+        0
+    )
+
+RETURN
+    ROW(
+        "Test", "Final Column Visibility",
+        "TotalColumns", TotalColumnCount,
+        "UserColumns", UserColumnCount,
+        "VisibleUserColumns", VisibleColumnCount,
+        "HiddenTechnicalColumns", HiddenColumnCount,
+        "MissingHiddenColumns", MissingHiddenColumns,
+        "UnexpectedHiddenColumns", UnexpectedHiddenColumns,
+        "TotalSystemColumns", SystemColumnCount,
+        "VisibleSystemColumns", VisibleSystemColumns,
+        "Status",
+            IF(
+                TotalColumnCount = 95
+                    && UserColumnCount = 80
+                    && VisibleColumnCount = 62
+                    && HiddenColumnCount = 18
+                    && MissingHiddenColumns = 0
+                    && UnexpectedHiddenColumns = 0
+                    && SystemColumnCount = 15
+                    && VisibleSystemColumns = 0,
+                "PASS",
+                "FAIL"
+            )
+    )
+
+
+// ==================================================
+// V20.3 - Column Description Coverage Validation
+// ==================================================
+
+EVALUATE
+
+VAR AllColumns =
+    INFO.VIEW.COLUMNS()
+
+VAR UserColumns =
+    FILTER(
+        AllColumns,
+        LEFT([Name], 10) <> "RowNumber-"
+    )
+
+VAR TotalUserColumns =
+    COUNTROWS(UserColumns)
+
+VAR MissingDescriptions =
+    COALESCE(
+        COUNTROWS(
+            FILTER(
+                UserColumns,
+                ISBLANK([Description])
+                    || LEN(TRIM([Description])) = 0
+            )
+        ),
+        0
+    )
+
+VAR DescribedColumns =
+    TotalUserColumns - MissingDescriptions
+
+VAR DescriptionCoverage =
+    DIVIDE(
+        DescribedColumns,
+        TotalUserColumns
+    )
+
+RETURN
+    ROW(
+        "Test", "Column Description Coverage",
+        "TotalUserColumns", TotalUserColumns,
+        "DescribedColumns", DescribedColumns,
+        "MissingDescriptions", MissingDescriptions,
+        "CoveragePct", DescriptionCoverage * 100,
+        "Status",
+            IF(
+                TotalUserColumns = 80
+                    && MissingDescriptions = 0,
+                "PASS",
+                "FAIL"
+            )
+    )
+
+
+// ==================================================
+// V20.4 - Default Summarization Validation
+// ==================================================
+//
+// Validates that all user-defined columns use
+// Don't Summarize, except the seven hidden
+// measure-table placeholder columns.
+//
+// Financial calculations should use explicit
+// DAX measures rather than implicit aggregation.
+//
+// ==================================================
+
+EVALUATE
+
+VAR AllColumns =
+    INFO.VIEW.COLUMNS()
+
+VAR UserColumns =
+    FILTER(
+        AllColumns,
+        LEFT([Name], 10) <> "RowNumber-"
+    )
+
+VAR BusinessColumns =
+    FILTER(
+        UserColumns,
+        NOT(
+            [Name] = "Column"
+                && LEFT([Table], 1) = "M"
+                && MID([Table], 4, 3) = " - "
+        )
+    )
+
+VAR UnexpectedSummarization =
+    FILTER(
+        BusinessColumns,
+        LOWER(TRIM([SummarizeBy])) <> "none"
+    )
+
+VAR TotalBusinessColumns =
+    COUNTROWS(BusinessColumns)
+
+VAR InvalidSummarizationCount =
+    COALESCE(
+        COUNTROWS(UnexpectedSummarization),
+        0
+    )
+
+VAR ValidSummarizationCount =
+    TotalBusinessColumns
+        - InvalidSummarizationCount
+
+RETURN
+    ROW(
+        "Test", "Default Summarization",
+        "BusinessColumns", TotalBusinessColumns,
+        "DontSummarizeColumns", ValidSummarizationCount,
+        "UnexpectedSummarization", InvalidSummarizationCount,
+        "Status",
+            IF(
+                TotalBusinessColumns = 73
+                    && InvalidSummarizationCount = 0,
+                "PASS",
+                "FAIL"
+            )
+    )
+
+
+// ==================================================
+// V20.5 - Sort By Column Validation
+// ==================================================
+//
+// Validates chronological sorting of date labels
+// and detects missing or unexpected sort mappings.
+//
+// ==================================================
+
+EVALUATE
+
+VAR AllColumns =
+    INFO.VIEW.COLUMNS()
+
+VAR UserColumns =
+    FILTER(
+        AllColumns,
+        LEFT([Name], 10) <> "RowNumber-"
+    )
+
+VAR ExpectedSortMappings =
+    DATATABLE(
+        "TableName", STRING,
+        "ColumnName", STRING,
+        "SortColumnName", STRING,
+        {
+            {"DimDate", "MonthName", "MonthNumber"},
+            {"DimDate", "QuarterName", "QuarterNumber"},
+            {"DimDate", "ISOYearWeek", "ISOYearWeekSort"},
+            {"DimDate", "YearMonth", "YearMonthSort"},
+            {"DimDate", "YearMonthShort", "YearMonthSort"}
+        }
+    )
+
+VAR ActualSortMappings =
+    SELECTCOLUMNS(
+        FILTER(
+            UserColumns,
+            NOT ISBLANK([SortByColumn])
+                && LEN(TRIM([SortByColumn])) > 0
+        ),
+        "TableName", [Table],
+        "ColumnName", [Name],
+        "SortColumnName", [SortByColumn]
+    )
+
+VAR ExpectedMappingCount =
+    COUNTROWS(ExpectedSortMappings)
+
+VAR ActualMappingCount =
+    COALESCE(
+        COUNTROWS(ActualSortMappings),
+        0
+    )
+
+VAR MissingMappings =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(
+                ExpectedSortMappings,
+                ActualSortMappings
+            )
+        ),
+        0
+    )
+
+VAR UnexpectedMappings =
+    COALESCE(
+        COUNTROWS(
+            EXCEPT(
+                ActualSortMappings,
+                ExpectedSortMappings
+            )
+        ),
+        0
+    )
+
+RETURN
+    ROW(
+        "Test", "Sort By Column Configuration",
+        "ExpectedMappings", ExpectedMappingCount,
+        "ActualMappings", ActualMappingCount,
+        "MissingMappings", MissingMappings,
+        "UnexpectedMappings", UnexpectedMappings,
+        "Status",
+            IF(
+                ExpectedMappingCount = 5
+                    && ActualMappingCount = 5
+                    && MissingMappings = 0
+                    && UnexpectedMappings = 0,
+                "PASS",
+                "FAIL"
+            )
+    )

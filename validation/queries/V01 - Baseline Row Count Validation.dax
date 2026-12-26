@@ -1,0 +1,14 @@
+
+EVALUATE
+UNION(
+    ROW("Table", "FactOrders", "RowCount", COUNTROWS(FactOrders)),
+    ROW("Table", "FactOrderItems", "RowCount", COUNTROWS(FactOrderItems)),
+    ROW("Table", "FactPayments", "RowCount", COUNTROWS(FactPayments)),
+    ROW("Table", "FactReviews", "RowCount", COUNTROWS(FactReviews)),
+    ROW("Table", "DimCustomers", "RowCount", COUNTROWS(DimCustomers)),
+    ROW("Table", "DimProducts", "RowCount", COUNTROWS(DimProducts)),
+    ROW("Table", "DimSellers", "RowCount", COUNTROWS(DimSellers)),
+    ROW("Table", "DimDate", "RowCount", COUNTROWS(DimDate))
+)
+ORDER BY [Table]
+

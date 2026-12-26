@@ -1,0 +1,509 @@
+
+EVALUATE
+
+VAR StartDate = DATE(2018, 5, 1)
+VAR EndDate = DATE(2018, 5, 31)
+
+VAR DateScope =
+    FILTER(
+        ALL(DimDate),
+        DimDate[Date] >= StartDate
+            && DimDate[Date] <= EndDate
+    )
+
+VAR MonthOrders =
+    FILTER(
+        FactOrders,
+        FactOrders[PurchaseDate] >= StartDate
+            && FactOrders[PurchaseDate] <= EndDate
+    )
+
+VAR CustomerOrderData =
+    GROUPBY(
+        SELECTCOLUMNS(
+            FactOrders,
+            "@Customer",
+                RELATED(DimCustomers[customer_unique_id]),
+            "@OrderID", FactOrders[order_id],
+            "@Purchase", FactOrders[PurchaseDate]
+        ),
+        [@Customer],
+        "@OrderCount", COUNTX(CURRENTGROUP(), [@OrderID]),
+        "@FirstPurchase", MINX(CURRENTGROUP(), [@Purchase])
+    )
+
+VAR MonthCustomers =
+    DISTINCT(
+        SELECTCOLUMNS(
+            MonthOrders,
+            "@Customer",
+                RELATED(DimCustomers[customer_unique_id])
+        )
+    )
+
+VAR MonthCustomerOrders =
+    GROUPBY(
+        SELECTCOLUMNS(
+            MonthOrders,
+            "@Customer",
+                RELATED(DimCustomers[customer_unique_id]),
+            "@OrderID", FactOrders[order_id]
+        ),
+        [@Customer],
+        "@OrderCount", COUNTX(CURRENTGROUP(), [@OrderID])
+    )
+
+VAR DirectNewCustomers =
+    COUNTROWS(
+        FILTER(
+            CustomerOrderData,
+            [@Customer] IN MonthCustomers
+                && [@FirstPurchase] >= StartDate
+                && [@FirstPurchase] <= EndDate
+        )
+    ) + 0
+
+VAR DirectReturningCustomers =
+    COUNTROWS(
+        FILTER(
+            CustomerOrderData,
+            [@Customer] IN MonthCustomers
+                && [@FirstPurchase] < StartDate
+        )
+    ) + 0
+
+VAR DirectRepeatCustomers =
+    COUNTROWS(
+        FILTER(
+            CustomerOrderData,
+            [@OrderCount] > 1
+        )
+    ) + 0
+
+VAR DirectMonthRepeatCustomers =
+    COUNTROWS(
+        FILTER(
+            MonthCustomerOrders,
+            [@OrderCount] > 1
+        )
+    ) + 0
+
+VAR ValidStateItems =
+    FILTER(
+        FactOrderItems,
+        NOT ISBLANK(
+            RELATED(DimCustomers[customer_state])
+        )
+            && NOT ISBLANK(
+                RELATED(DimSellers[seller_state])
+            )
+    )
+
+VAR InterstateItems =
+    FILTER(
+        ValidStateItems,
+        RELATED(DimCustomers[customer_state])
+            <> RELATED(DimSellers[seller_state])
+    )
+
+VAR ValidStateOrderCount =
+    COUNTROWS(
+        DISTINCT(
+            SELECTCOLUMNS(
+                ValidStateItems,
+                "@OrderID", FactOrderItems[order_id]
+            )
+        )
+    )
+
+VAR InterstateOrderCount =
+    COUNTROWS(
+        DISTINCT(
+            SELECTCOLUMNS(
+                InterstateItems,
+                "@OrderID", FactOrderItems[order_id]
+            )
+        )
+    )
+
+VAR DirectInterstateRate =
+    DIVIDE(
+        InterstateOrderCount,
+        ValidStateOrderCount
+    )
+
+VAR DelayedIDs =
+    SELECTCOLUMNS(
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+                && NOT ISBLANK(FactOrders[DeliveryDate])
+                && NOT ISBLANK(FactOrders[EstimatedDeliveryDate])
+                && FactOrders[DeliveryDate]
+                    > FactOrders[EstimatedDeliveryDate]
+        ),
+        "@OrderID", FactOrders[order_id]
+    )
+
+VAR OnTimeIDs =
+    SELECTCOLUMNS(
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+                && NOT ISBLANK(FactOrders[DeliveryDate])
+                && NOT ISBLANK(FactOrders[EstimatedDeliveryDate])
+                && FactOrders[DeliveryDate]
+                    <= FactOrders[EstimatedDeliveryDate]
+        ),
+        "@OrderID", FactOrders[order_id]
+    )
+
+VAR DelayedReviews =
+    FILTER(
+        FactReviews,
+        FactReviews[order_id] IN DelayedIDs
+    )
+
+VAR OnTimeReviews =
+    FILTER(
+        FactReviews,
+        FactReviews[order_id] IN OnTimeIDs
+    )
+
+VAR DirectDelayedScore =
+    AVERAGEX(
+        DelayedReviews,
+        FactReviews[review_score]
+    )
+
+VAR DirectOnTimeScore =
+    AVERAGEX(
+        OnTimeReviews,
+        FactReviews[review_score]
+    )
+
+VAR DirectReviewedOrders =
+    COUNTROWS(
+        FILTER(
+            VALUES(FactOrders[order_id]),
+            CALCULATE(COUNTROWS(FactReviews)) > 0
+        )
+    )
+
+VAR DirectOrdersWithoutReviews =
+    COUNTROWS(
+        FILTER(
+            VALUES(FactOrders[order_id]),
+            COALESCE(
+                CALCULATE(COUNTROWS(FactReviews)),
+                0
+            ) = 0
+        )
+    )
+
+VAR CategorySales =
+    ADDCOLUMNS(
+        VALUES(DimProducts[product_category_name_english]),
+        "@Sales", CALCULATE([TotalSales])
+    )
+
+VAR CategoryRankValidation =
+    ADDCOLUMNS(
+        CategorySales,
+        "@ExpectedRank",
+            VAR CurrentSales = COALESCE([@Sales], 0)
+            RETURN
+                1 +
+                COALESCE(
+                    COUNTROWS(
+                        DISTINCT(
+                            SELECTCOLUMNS(
+                                FILTER(
+                                    CategorySales,
+                                    COALESCE([@Sales], 0)
+                                        > CurrentSales
+                                ),
+                                "@HigherSales", [@Sales]
+                            )
+                        )
+                    ),
+                    0
+                ),
+        "@ActualRank",
+            CALCULATE([CategorySalesRank])
+    )
+
+VAR SellerSales =
+    ADDCOLUMNS(
+        VALUES(DimSellers[seller_id]),
+        "@Sales", CALCULATE([TotalSales])
+    )
+
+VAR SellerRankValidation =
+    ADDCOLUMNS(
+        SellerSales,
+        "@ExpectedRank",
+            VAR CurrentSales = COALESCE([@Sales], 0)
+            RETURN
+                1 +
+                COALESCE(
+                    COUNTROWS(
+                        DISTINCT(
+                            SELECTCOLUMNS(
+                                FILTER(
+                                    SellerSales,
+                                    COALESCE([@Sales], 0)
+                                        > CurrentSales
+                                ),
+                                "@HigherSales", [@Sales]
+                            )
+                        )
+                    ),
+                    0
+                ),
+        "@ActualRank",
+            CALCULATE([SellerSalesRank])
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - TotalCustomers",
+            "Expected", COUNTROWS(CustomerOrderData),
+            "Actual", [TotalCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "02 - Monthly TotalCustomers",
+            "Expected", COUNTROWS(MonthCustomers),
+            "Actual",
+                CALCULATE([TotalCustomers], DateScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "03 - NewCustomers May 2018",
+            "Expected", DirectNewCustomers,
+            "Actual",
+                CALCULATE([NewCustomers], DateScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "04 - ReturningCustomers May 2018",
+            "Expected", DirectReturningCustomers,
+            "Actual",
+                CALCULATE([ReturningCustomers], DateScope),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "05 - RepeatCustomers",
+            "Expected", DirectRepeatCustomers,
+            "Actual", [RepeatCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "06 - Monthly RepeatCustomers",
+            "Expected", DirectMonthRepeatCustomers,
+            "Actual",
+                COALESCE(
+                    CALCULATE([RepeatCustomers], DateScope),
+                    0
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "07 - Monthly RepeatPurchaseRate",
+            "Expected",
+                DIVIDE(
+                    DirectMonthRepeatCustomers,
+                    COUNTROWS(MonthCustomers)
+                ),
+            "Actual",
+                CALCULATE([RepeatPurchaseRate], DateScope),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "08 - Unfiltered NewCustomers",
+            "Expected", COUNTROWS(CustomerOrderData),
+            "Actual", [NewCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "09 - Unfiltered ReturningCustomers",
+            "Expected", 0,
+            "Actual", COALESCE([ReturningCustomers], 0),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "10 - InterstateOrderRate",
+            "Expected", DirectInterstateRate,
+            "Actual", [InterstateOrderRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "11 - Interstate Orders",
+            "Expected", BLANK(),
+            "Actual", InterstateOrderCount,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "12 - Eligible Geographic Orders",
+            "Expected", BLANK(),
+            "Actual", ValidStateOrderCount,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "13 - DelayedOrders",
+            "Expected", COUNTROWS(DelayedIDs),
+            "Actual", [DelayedOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "14 - OnTimeOrders",
+            "Expected", COUNTROWS(OnTimeIDs),
+            "Actual", [OnTimeOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "15 - AverageScoreDelayedOrders",
+            "Expected", DirectDelayedScore,
+            "Actual", [AverageScoreDelayedOrders],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "16 - AverageScoreOnTimeOrders",
+            "Expected", DirectOnTimeScore,
+            "Actual", [AverageScoreOnTimeOrders],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "17 - SatisfactionGap",
+            "Expected",
+                DirectOnTimeScore - DirectDelayedScore,
+            "Actual", [SatisfactionGap],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "18 - Delayed Order Review Records",
+            "Expected", BLANK(),
+            "Actual", COUNTROWS(DelayedReviews),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "19 - On-Time Order Review Records",
+            "Expected", BLANK(),
+            "Actual", COUNTROWS(OnTimeReviews),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "20 - OrdersWithReviews",
+            "Expected", DirectReviewedOrders,
+            "Actual", [OrdersWithReviews],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "21 - OrdersWithoutReviews",
+            "Expected", DirectOrdersWithoutReviews,
+            "Actual", [OrdersWithoutReviews],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "22 - ReviewCoverageRate",
+            "Expected",
+                DIVIDE(
+                    DirectReviewedOrders,
+                    COUNTROWS(FactOrders)
+                ),
+            "Actual", [ReviewCoverageRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "23 - Category Rank Mismatches",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        CategoryRankValidation,
+                        [@ExpectedRank] <> [@ActualRank]
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "24 - Seller Rank Mismatches",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        SellerRankValidation,
+                        [@ExpectedRank] <> [@ActualRank]
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "25 - Category Ranking Coverage",
+            "Expected", COUNTROWS(CategorySales),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        CategoryRankValidation,
+                        NOT ISBLANK([@ActualRank])
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "26 - Seller Ranking Coverage",
+            "Expected", COUNTROWS(SellerSales),
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        SellerRankValidation,
+                        NOT ISBLANK([@ActualRank])
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "27 - Maximum Category Rank",
+            "Expected", BLANK(),
+            "Actual",
+                MAXX(
+                    CategoryRankValidation,
+                    [@ActualRank]
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "28 - Maximum Seller Rank",
+            "Expected", BLANK(),
+            "Actual",
+                MAXX(
+                    SellerRankValidation,
+                    [@ActualRank]
+                ),
+            "Tolerance", 0
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference",
+            IF(
+                NOT ISBLANK([Expected])
+                    && NOT ISBLANK([Actual]),
+                [Actual] - [Expected]
+            ),
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Expected]), "INFO",
+                ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]

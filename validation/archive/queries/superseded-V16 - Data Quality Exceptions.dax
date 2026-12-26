@@ -1,0 +1,234 @@
+EVALUATE
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - FactOrders Row Count",
+            "Expected", 99441,
+            "Actual", COUNTROWS(FactOrders),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "02 - FactOrderItems Row Count",
+            "Expected", 112650,
+            "Actual", COUNTROWS(FactOrderItems),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "03 - FactPayments Row Count",
+            "Expected", 103886,
+            "Actual", COUNTROWS(FactPayments),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "04 - FactReviews Row Count",
+            "Expected", 99224,
+            "Actual", COUNTROWS(FactReviews),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "05 - DimCustomers Row Count",
+            "Expected", 99441,
+            "Actual", COUNTROWS(DimCustomers),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "06 - DimProducts Row Count",
+            "Expected", 32951,
+            "Actual", COUNTROWS(DimProducts),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "07 - DimSellers Row Count",
+            "Expected", 3095,
+            "Actual", COUNTROWS(DimSellers),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "08 - DimDate Row Count",
+            "Expected", 1096,
+            "Actual", COUNTROWS(DimDate),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "09 - TotalOrders Regression",
+            "Expected", 99441,
+            "Actual", [TotalOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "10 - TotalSales Regression",
+            "Expected", 13591643.70,
+            "Actual", [TotalSales],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "11 - TotalPayments Regression",
+            "Expected", 16008872.12,
+            "Actual", [TotalPayments],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "12 - TotalFreight Regression",
+            "Expected", 2251909.54,
+            "Actual", [TotalFreight],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "13 - TotalCustomers Regression",
+            "Expected", 96096,
+            "Actual", [TotalCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "14 - TotalItemsOrdered Regression",
+            "Expected", 112650,
+            "Actual", [TotalItemsOrdered],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "15 - TotalActiveSellers Regression",
+            "Expected", 3095,
+            "Actual", [TotalActiveSellers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "16 - TotalUniqueProductsOrdered Regression",
+            "Expected", 32951,
+            "Actual", [TotalUniqueProductsOrdered],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "17 - TotalReviews Regression",
+            "Expected", 99224,
+            "Actual", [TotalReviews],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "18 - AverageReviewScore Regression",
+            "Expected", 4.08642062404257,
+            "Actual", [AverageReviewScore],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "19 - MedianDeliveryDays Regression",
+            "Expected", 10.217476851852552,
+            "Actual", [MedianDeliveryDays],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "20 - P90DeliveryDays Regression",
+            "Expected", 23.096377314814166,
+            "Actual", [P90DeliveryDays],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "21 - PaymentDiscrepancy Regression",
+            "Expected", 165318.88,
+            "Actual", [PaymentDiscrepancy],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "22 - DeliveredOrders Regression",
+            "Expected", 96478,
+            "Actual", [DeliveredOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "23 - DelayedOrders Regression",
+            "Expected", 6534,
+            "Actual", [DelayedOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "24 - OnTimeOrders Regression",
+            "Expected", 89936,
+            "Actual", [OnTimeOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "25 - RepeatCustomers Regression",
+            "Expected", 2997,
+            "Actual", [RepeatCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "26 - AverageShippingDistance Regression",
+            "Expected", 596.6195246761176,
+            "Actual", [AverageShippingDistanceKm],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "27 - InterstateOrderRate Regression",
+            "Expected", 0.6416901465550443,
+            "Actual", [InterstateOrderRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "28 - SatisfactionGap Regression",
+            "Expected", 2.018955311345266,
+            "Actual", [SatisfactionGap],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "29 - Order Status Completeness",
+            "Expected", [TotalOrders],
+            "Actual", [DeliveredOrders] + [CanceledOrders] + [UnavailableOrders] + [PendingOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "30 - Order Status Rates Completeness",
+            "Expected", 1,
+            "Actual", [OrderDeliveryRate] + [CancellationRate] + [UnavailableRate] + [PendingOrderRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "31 - Delivery Rates Completeness",
+            "Expected", 1,
+            "Actual", [LateDeliveryRate] + [OnTimeDeliveryRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "32 - Review Rates Completeness",
+            "Expected", 1,
+            "Actual", [NegativeReviewRate] + [NeutralReviewRate] + [PositiveReviewRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "33 - Customer Classification Completeness",
+            "Expected", [TotalCustomers],
+            "Actual", [NewCustomers] + [ReturningCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "34 - Category Sales Share Completeness",
+            "Expected", 1,
+            "Actual", SUMX(VALUES(DimProducts[product_category_name_english]), CALCULATE([SalesShareByCategory])),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "35 - AverageDeliveryDays Regression",
+            "Expected", 12.558217098052003,
+            "Actual", [AverageDeliveryDays],
+            "Tolerance", 0.0001
+        )
+    )
+VAR Validation =
+    ADDCOLUMNS(
+        Results,
+        "Difference", IF(NOT ISBLANK([Expected]) && NOT ISBLANK([Actual]), [Actual] - [Expected]),
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected]) <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+RETURN
+    Validation
+ORDER BY [Test]
+
+-- Regression baseline based on previous model outputs.
+-- Delivery durations: delivered orders with complete, nonnegative intervals (V07/V12).
+-- Independent source validation and failed-test retesting remain separate requirements.

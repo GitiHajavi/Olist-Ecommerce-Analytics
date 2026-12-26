@@ -1,0 +1,15 @@
+suite,origin,file,sha256
+V03,Earlier saved model,previous-model-V03 - Cross-KPI Consistency Validation.dax,b3666f4594785f07bf89e876503c768eec138e67ce2461fca08f1c01128be615
+V04,Earlier saved model,previous-model-V04 - Filter Propagation Validation.dax,353904ceb1006063c1c5fc8a239a51f69030dc85b23956747d2e6b9db229021e
+V05,Earlier saved model,previous-model-V05 - Financial Reconciliation Validation.dax,41a6de26a3f1c1dad392384941ec36d1586fded8c0caa7f5720d3e76bf1b381c
+V07,Earlier saved model,previous-model-V07 - Statistical Validation.dax,f3de11e2d95e10e2caa7ca6539485c96319b8fe25af80ebbe9d4d6b017059ea7
+V08,Earlier saved model,previous-model-V08 - Edge Case & Data Integrity Validation.dax,76584d4087a7346a6ca67c475dc23de61845ea70e17624e8340f1e0e63686a9d
+V12,Earlier saved model,previous-model-V12 - Logistics Anomaly Impact Assessment.dax,08b4c6770796bcf722590f4d375746332e652ec036c0e19b88fcfb08c9a6356a
+V13,Earlier saved model,previous-model-V13 - Filter Context Corrective Impact Assessment.dax,498f28943079f1fde5247b66a34210d95d5de6919fd7d117acf6d473c3838b73
+V14,Earlier saved model,previous-model-V14 - Performance Validation.dax,edde44a4a57ae579cf3df987808578dedbfc7b244e459b547cf2ad688c665194
+V15,Earlier saved model,previous-model-V15 - Final Quality Assurance.dax,998f6b2ed6ac76d73e5eddb43c6e2a74356df7386d0ba7474ca82f4adb1640b7
+V16,Earlier saved model,previous-model-V16 - Data Quality Exceptions.dax,b424cb40dc65266a02a4f195a2623c783691591132106e0055f78770e1940735
+V08,Standalone development query; execution not established for this version,standalone-V08.dax,b1feb01653899673d4fd767c94a96744edbc2392fd286d9b9ce7dc996dc14943
+V15,Standalone development query; execution not established for this version,standalone-V15.dax,ce360f7d5cb62075700ec2e4ba48c14dfad6daa53a6702988c7bd505c8a4f09e
+V18,Standalone development query; execution not established for this version,standalone-V18_Sales_Trend_Measures_Validation.dax,3d50bfd818835d79404927c0633e525a17779ae54c7c82b931770694a7166aa4
+V16,Superseded regression-style definition before dedicated exception validation,superseded-V16 - Data Quality Exceptions.dax,ce360f7d5cb62075700ec2e4ba48c14dfad6daa53a6702988c7bd505c8a4f09e

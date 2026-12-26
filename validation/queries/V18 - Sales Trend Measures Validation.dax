@@ -1,0 +1,503 @@
+// V18.1 - Monthly baseline
+EVALUATE
+
+VAR MonthlyData =
+    ADDCOLUMNS(
+        SUMMARIZE(
+            DimDate,
+            DimDate[Year],
+            DimDate[MonthNumber]
+        ),
+
+        "@MonthStart",
+            DATE(
+                DimDate[Year],
+                DimDate[MonthNumber],
+                1
+            ),
+
+        "@RawSales",
+            CALCULATE(
+                SUM(FactOrderItems[price])
+            ),
+
+        "@RawOrders",
+            CALCULATE(
+                COUNTROWS(FactOrders)
+            ),
+
+        "@ActualSales",
+            CALCULATE([TrendSales]),
+
+        "@ActualAOV",
+            CALCULATE([TrendAOV]),
+
+        "@ActualYoY",
+            CALCULATE([TrendSalesYoYGrowth])
+    )
+
+VAR ReferenceData =
+    ADDCOLUMNS(
+        MonthlyData,
+
+        "@ExpectedEligible",
+            [@MonthStart] >= DATE(2017, 2, 1)
+                && [@MonthStart] <= DATE(2018, 7, 1),
+
+        "@ExpectedYoYEligible",
+            [@MonthStart] >= DATE(2018, 2, 1)
+                && [@MonthStart] <= DATE(2018, 7, 1),
+
+        "@RawPreviousYearSales",
+            VAR CurrentYear = DimDate[Year]
+            VAR CurrentMonth = DimDate[MonthNumber]
+            RETURN
+                CALCULATE(
+                    SUM(FactOrderItems[price]),
+                    FILTER(
+                        ALL(DimDate),
+                        DimDate[Year] = CurrentYear - 1
+                            && DimDate[MonthNumber] = CurrentMonth
+                    )
+                )
+    )
+
+VAR ExpectedData =
+    ADDCOLUMNS(
+        ReferenceData,
+
+        "@ExpectedSales",
+            IF(
+                [@ExpectedEligible],
+                [@RawSales],
+                BLANK()
+            ),
+
+        "@ExpectedAOV",
+            IF(
+                [@ExpectedEligible],
+                DIVIDE(
+                    [@RawSales],
+                    [@RawOrders]
+                ),
+                BLANK()
+            ),
+
+        "@ExpectedYoY",
+            IF(
+                [@ExpectedYoYEligible],
+                DIVIDE(
+                    [@RawSales] - [@RawPreviousYearSales],
+                    [@RawPreviousYearSales]
+                ),
+                BLANK()
+            )
+    )
+
+VAR ValidationData =
+    ADDCOLUMNS(
+        ExpectedData,
+
+        "@SalesStatus",
+            SWITCH(
+                TRUE(),
+                ISBLANK([@ExpectedSales])
+                    && ISBLANK([@ActualSales]), "PASS",
+                ISBLANK([@ExpectedSales])
+                    || ISBLANK([@ActualSales]), "FAIL",
+                ABS(
+                    [@ExpectedSales] - [@ActualSales]
+                ) <= 0.01, "PASS",
+                "FAIL"
+            ),
+
+        "@AOVStatus",
+            SWITCH(
+                TRUE(),
+                ISBLANK([@ExpectedAOV])
+                    && ISBLANK([@ActualAOV]), "PASS",
+                ISBLANK([@ExpectedAOV])
+                    || ISBLANK([@ActualAOV]), "FAIL",
+                ABS(
+                    [@ExpectedAOV] - [@ActualAOV]
+                ) <= 0.000001, "PASS",
+                "FAIL"
+            ),
+
+        "@YoYStatus",
+            SWITCH(
+                TRUE(),
+                ISBLANK([@ExpectedYoY])
+                    && ISBLANK([@ActualYoY]), "PASS",
+                ISBLANK([@ExpectedYoY])
+                    || ISBLANK([@ActualYoY]), "FAIL",
+                ABS(
+                    [@ExpectedYoY] - [@ActualYoY]
+                ) <= 0.00000001, "PASS",
+                "FAIL"
+            )
+    )
+
+RETURN
+
+    SELECTCOLUMNS(
+        ValidationData,
+
+        "Year", DimDate[Year],
+        "Month", DimDate[MonthNumber],
+
+        "ExpectedSales", [@ExpectedSales],
+        "ActualSales", [@ActualSales],
+        "SalesStatus", [@SalesStatus],
+
+        "ExpectedAOV", [@ExpectedAOV],
+        "ActualAOV", [@ActualAOV],
+        "AOVStatus", [@AOVStatus],
+
+        "ExpectedYoY", [@ExpectedYoY],
+        "ActualYoY", [@ActualYoY],
+        "YoYStatus", [@YoYStatus],
+
+        "OverallStatus",
+            IF(
+                [@SalesStatus] = "PASS"
+                    && [@AOVStatus] = "PASS"
+                    && [@YoYStatus] = "PASS",
+                "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Year], [Month]
+
+// V18.2 - Date slicer regression - reference AOV rounded to 4 decimals
+EVALUATE
+
+VAR FilteredResults =
+    CALCULATETABLE(
+        ADDCOLUMNS(
+            SUMMARIZE(
+                DimDate,
+                DimDate[Year],
+                DimDate[MonthNumber]
+            ),
+
+            "@VisibleDays",
+                CALCULATE(
+                    COUNTROWS(DimDate)
+                ),
+
+            "@Eligible",
+                CALCULATE(
+                    [IsFullSalesTrendMonth]
+                ),
+
+            "@Sales",
+                CALCULATE([TrendSales]),
+
+            "@AOV",
+                CALCULATE([TrendAOV]),
+
+            "@YoY",
+                CALCULATE([TrendSalesYoYGrowth])
+        ),
+
+        DATESBETWEEN(
+            DimDate[Date],
+            DATE(2018, 2, 15),
+            DATE(2018, 6, 20)
+        )
+    )
+
+VAR ExpectedData =
+    ADDCOLUMNS(
+        FilteredResults,
+
+        "@ExpectedEligible",
+            DimDate[MonthNumber] IN {3, 4, 5},
+
+        "@ExpectedDays",
+            SWITCH(
+                DimDate[MonthNumber],
+                2, 14,
+                3, 31,
+                4, 30,
+                5, 31,
+                6, 20
+            ),
+
+        "@ExpectedSales",
+            SWITCH(
+                DimDate[MonthNumber],
+                3, 983213.44,
+                4, 996647.75,
+                5, 996517.68,
+                BLANK()
+            ),
+
+        "@ExpectedAOV",
+            SWITCH(
+                DimDate[MonthNumber],
+                3, ROUND(DIVIDE(983213.44, 7211), 4),
+                4, ROUND(DIVIDE(996647.75, 6939), 4),
+                5, ROUND(DIVIDE(996517.68, 6873), 4),
+                BLANK()
+            ),
+
+        "@ExpectedYoY",
+            SWITCH(
+                DimDate[MonthNumber],
+                3, DIVIDE(
+                    983213.44 - 374344.30,
+                    374344.30
+                ),
+                4, DIVIDE(
+                    996647.75 - 359927.23,
+                    359927.23
+                ),
+                5, DIVIDE(
+                    996517.68 - 506071.14,
+                    506071.14
+                ),
+                BLANK()
+            )
+    )
+
+RETURN
+
+    SELECTCOLUMNS(
+        ExpectedData,
+
+        "Year", DimDate[Year],
+        "Month", DimDate[MonthNumber],
+        "VisibleDays", [@VisibleDays],
+        "Eligible", [@Eligible],
+        "Sales", [@Sales],
+        "AOV", [@AOV],
+        "YoY", [@YoY],
+
+        "Status",
+            SWITCH(
+                TRUE(),
+
+                [@VisibleDays] <> [@ExpectedDays],
+                    "FAIL - Days",
+
+                NOT([@Eligible] == [@ExpectedEligible]),
+                    "FAIL - Eligibility",
+
+                NOT [@ExpectedEligible]
+                    && (
+                        NOT ISBLANK([@Sales])
+                        || NOT ISBLANK([@AOV])
+                        || NOT ISBLANK([@YoY])
+                    ),
+                    "FAIL - Partial Month",
+
+                [@ExpectedEligible]
+                    && (
+                        ISBLANK([@Sales])
+                        || ABS(
+                            [@Sales] - [@ExpectedSales]
+                        ) > 0.01
+                    ),
+                    "FAIL - Sales",
+
+                [@ExpectedEligible]
+                    && (
+                        ISBLANK([@AOV])
+                        || ABS(
+                            [@AOV] - [@ExpectedAOV]
+                        ) > 0.000001
+                    ),
+                    "FAIL - AOV",
+
+                [@ExpectedEligible]
+                    && (
+                        ISBLANK([@YoY])
+                        || ABS(
+                            [@YoY] - [@ExpectedYoY]
+                        ) > 0.00000001
+                    ),
+                    "FAIL - YoY",
+
+                "PASS"
+            )
+    )
+
+ORDER BY [Year], [Month]
+
+// V18.3 - AOV precision diagnostics - unrounded reference
+EVALUATE
+
+VAR MonthlyAudit =
+    CALCULATETABLE(
+        ADDCOLUMNS(
+            SUMMARIZE(
+                DimDate,
+                DimDate[Year],
+                DimDate[MonthNumber]
+            ),
+
+            "@RawSales",
+                CALCULATE(
+                    SUM(FactOrderItems[price])
+                ),
+
+            "@MeasureSales",
+                CALCULATE([TotalSales]),
+
+            "@RawOrders",
+                CALCULATE(
+                    COUNTROWS(FactOrders)
+                ),
+
+            "@MeasureOrders",
+                CALCULATE([TotalOrders]),
+
+            "@ActualAOV",
+                CALCULATE([TrendAOV])
+        ),
+
+        DATESBETWEEN(
+            DimDate[Date],
+            DATE(2018, 3, 1),
+            DATE(2018, 5, 31)
+        )
+    )
+
+VAR PrecisionAudit =
+    ADDCOLUMNS(
+        MonthlyAudit,
+
+        "@NativeAOV",
+            DIVIDE(
+                [@RawSales],
+                [@RawOrders]
+            ),
+
+        "@DoubleAOV",
+            DIVIDE(
+                CONVERT([@RawSales], DOUBLE),
+                CONVERT([@RawOrders], DOUBLE)
+            ),
+
+        "@ReferenceAOV",
+            SWITCH(
+                DimDate[MonthNumber],
+                3, DIVIDE(983213.44, 7211),
+                4, DIVIDE(996647.75, 6939),
+                5, DIVIDE(996517.68, 6873)
+            )
+    )
+
+RETURN
+
+    SELECTCOLUMNS(
+        PrecisionAudit,
+
+        "Year", DimDate[Year],
+
+        "Month", DimDate[MonthNumber],
+
+        "RawSales", [@RawSales],
+
+        "MeasureSales", [@MeasureSales],
+
+        "RawOrders", [@RawOrders],
+
+        "MeasureOrders", [@MeasureOrders],
+
+        "ActualAOV",
+            FORMAT(
+                [@ActualAOV],
+                "0.000000000000"
+            ),
+
+        "NativeAOV",
+            FORMAT(
+                [@NativeAOV],
+                "0.000000000000"
+            ),
+
+        "DoubleAOV",
+            FORMAT(
+                [@DoubleAOV],
+                "0.000000000000"
+            ),
+
+        "ReferenceAOV",
+            FORMAT(
+                [@ReferenceAOV],
+                "0.000000000000"
+            ),
+
+        "ActualVsNative",
+            ABS(
+                CONVERT([@ActualAOV], DOUBLE)
+                - CONVERT([@NativeAOV], DOUBLE)
+            ),
+
+        "ActualVsDouble",
+            ABS(
+                CONVERT([@ActualAOV], DOUBLE)
+                - [@DoubleAOV]
+            ),
+
+        "DoubleVsReference",
+            ABS(
+                [@DoubleAOV]
+                - [@ReferenceAOV]
+            ),
+
+        "ActualVsRoundedReference",
+            ABS(
+                CONVERT([@ActualAOV], DOUBLE)
+                - ROUND([@ReferenceAOV], 4)
+            )
+    )
+
+ORDER BY [Year], [Month]
+
+// V18.4 SP | V18.5 delivered | V18.6 both. CSV reference in cents.
+EVALUATE
+VAR Bench = DATATABLE("CaseID", INTEGER, "Mo", INTEGER, "Cents", INTEGER, "NOrders", INTEGER, "PYCents", INTEGER, {
+{4, 2, 31231898, 2703, 7868708},
+{4, 3, 38570878, 3037, 13808791},
+{4, 4, 39882242, 3059, 13263450},
+{4, 5, 43659630, 3207, 17691268},
+{4, 6, 34382857, 2773, 17388755},
+{5, 2, 82643713, 6555, 23422340},
+{5, 3, 95335625, 7003, 35919885},
+{5, 4, 97353409, 6798, 34066968},
+{5, 5, 97754469, 6749, 48933825},
+{5, 6, 85607786, 6099, 42192337},
+{6, 2, 30782915, 2632, 7392894},
+{6, 3, 37703434, 2971, 13172093},
+{6, 4, 39124699, 3002, 12344571},
+{6, 5, 42462836, 3138, 17154035},
+{6, 6, 34059694, 2738, 16899476}
+})
+VAR Results = GENERATE(Bench,
+ VAR K = [CaseID]
+ VAR M = [Mo]
+ VAR FullPeriod = K <> 6 || M IN {3,4,5}
+ VAR D1 = DATE(2018,M,IF(K=6 && M=2,15,1))
+ VAR D2 = IF(K=6 && M=6,DATE(2018,6,20),EOMONTH(D1,0))
+ VAR ES = IF(FullPeriod,DIVIDE([Cents],100))
+ VAR EA = IF(FullPeriod,ROUND(DIVIDE([Cents],100*[NOrders]),4))
+ VAR EY = IF(FullPeriod,DIVIDE([Cents]-[PYCents],[PYCents]))
+ RETURN CALCULATETABLE(
+ ROW("ExpectedSales",ES,"ActualSales",[TrendSales],
+ "ExpectedAOV",EA,"ActualAOV",[TrendAOV],
+ "ExpectedYoY",EY,"ActualYoY",[TrendSalesYoYGrowth]),
+ DATESBETWEEN(DimDate[Date],D1,D2),
+ FILTER(ALL(DimCustomers[customer_state]),K=5 || DimCustomers[customer_state]="SP"),
+ FILTER(ALL(FactOrders[order_status]),K=4 || FactOrders[order_status]="delivered")
+ ))
+VAR Checks = ADDCOLUMNS(Results,
+ "SalesStatus", IF(ISBLANK([ExpectedSales]) == ISBLANK([ActualSales]) && ABS(CONVERT([ActualSales],DOUBLE)-[ExpectedSales]) <= 0.01,"PASS","FAIL"),
+ "AOVStatus", IF(ISBLANK([ExpectedAOV]) == ISBLANK([ActualAOV]) && ABS(CONVERT([ActualAOV],DOUBLE)-[ExpectedAOV]) <= 0.000001,"PASS","FAIL"),
+ "YoYStatus", IF(ISBLANK([ExpectedYoY]) == ISBLANK([ActualYoY]) && ABS(CONVERT([ActualYoY],DOUBLE)-[ExpectedYoY]) <= 0.00000001,"PASS","FAIL"))
+RETURN ADDCOLUMNS(Checks,"OverallStatus",IF([SalesStatus]="PASS" && [AOVStatus]="PASS" && [YoYStatus]="PASS","PASS","FAIL"))
+ORDER BY [CaseID], [Mo]

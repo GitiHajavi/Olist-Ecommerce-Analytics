@@ -1,0 +1,9 @@
+table,expected,recorded_actual
+FactOrders,99441,99441
+FactOrderItems,112650,112650
+FactPayments,103886,103886
+FactReviews,99224,99224
+DimCustomers,99441,99441
+DimProducts,32951,32951
+DimSellers,3095,3095
+DimDate,1096,1096

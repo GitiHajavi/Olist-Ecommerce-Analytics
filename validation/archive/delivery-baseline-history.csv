@@ -1,0 +1,4 @@
+measure,previous_reference,revised_reference,tolerance_days
+MedianDeliveryDays,10.21775462962978,10.217476851852552,0.0001
+P90DeliveryDays,23.097604166669043,23.096377314814166,0.0001
+AverageDeliveryDays,,12.558217098052003,0.0001

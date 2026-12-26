@@ -1,0 +1,37 @@
+TestID,Area,Exception,CheckType,Grain,Population,Expected,Actual,Treatment,ExceptionRate,Difference,Status
+DQ01,Record coverage,Orders without items,Baseline,Order,99441,775,775,Keep orders; report missing child records separately.,0.007793566034130791,0,PASS
+DQ02,Record coverage,Orders without payments,Baseline,Order,99441,1,1,Keep orders; report missing child records separately.,1.0056214237588117e-05,0,PASS
+DQ03,Record coverage,Orders without reviews,Baseline,Order,99441,768,768,Keep orders; report missing child records separately.,0.0077231725344676745,0,PASS
+DQ04,Finance,Orders with absolute discrepancy > BRL 0.01,Baseline,Order,99441,1076,1076,Keep source amounts; reconcile at order grain.,0.010820486519644814,0,PASS
+DQ05,Finance,Positive discrepancies > BRL 0.01,Baseline,Order,99441,1036,1036,Investigate payment excess; do not infer profit.,0.01041823795014129,0,PASS
+DQ06,Finance,Negative discrepancies < -BRL 0.01,Baseline,Order,99441,40,40,Investigate payment shortfall; do not impute.,0.0004022485695035247,0,PASS
+DQ07,Finance,Negative item prices,Invariant,Item,112650,0,0,Investigate any occurrence; no negative values in baseline.,0.0,0,PASS
+DQ08,Finance,Negative freight values,Invariant,Item,112650,0,0,Investigate any occurrence; no negative values in baseline.,0.0,0,PASS
+DQ09,Finance,Negative payment values,Invariant,Payment,103886,0,0,Investigate any occurrence; no negative values in baseline.,0.0,0,PASS
+DQ10,Payments,Zero-value payment records,Baseline,Payment,103886,9,9,Keep zero-value records; distinguish from missing payments.,8.663342510059104e-05,0,PASS
+DQ11,Payments,Credit card records with zero installments,Baseline,Credit card payment,76795,2,2,Retain and flag; do not invent installment counts.,2.604336219805977e-05,0,PASS
+DQ12,Payments,Negative installment counts,Invariant,Payment,103886,0,0,Investigate any occurrence.,0.0,0,PASS
+DQ13,Payments,Missing payment amounts,Invariant,Payment,103886,0,0,Investigate any occurrence; blanks are not zero.,0.0,0,PASS
+DQ14,Logistics,Missing purchase timestamps,Invariant,Order,99441,0,0,Keep order; exclude from affected time calculation where required.,0.0,0,PASS
+DQ15,Logistics,Missing approval timestamps,Baseline,Order,99441,160,160,Keep order; exclude from affected time calculation where required.,0.0016089942780140988,0,PASS
+DQ16,Logistics,Missing carrier timestamps,Baseline,Order,99441,1783,1783,Keep order; exclude from affected time calculation where required.,0.017930229985619613,0,PASS
+DQ17,Logistics,Missing delivery timestamps,Baseline,Order,99441,2965,2965,Keep order; exclude from affected time calculation where required.,0.02981667521444877,0,PASS
+DQ18,Logistics,Missing estimated delivery timestamps,Invariant,Order,99441,0,0,Keep order; exclude from affected time calculation where required.,0.0,0,PASS
+DQ19,Logistics,Negative approval interval,Invariant,Order,99441,0,0,Investigate any occurrence; no negative intervals in baseline.,0.0,0,PASS
+DQ20,Logistics,Negative dispatch interval,Baseline,Order,99441,166,166,"Investigate chronology; dispatch, processing, shipping and delivered-duration measures exclude negative intervals.",0.0016693315634396274,0,PASS
+DQ21,Logistics,Negative processing interval,Baseline,Order,99441,1359,1359,"Investigate chronology; dispatch, processing, shipping and delivered-duration measures exclude negative intervals.",0.013666395148882252,0,PASS
+DQ22,Logistics,Negative shipping interval,Baseline,Order,99441,23,23,"Investigate chronology; dispatch, processing, shipping and delivered-duration measures exclude negative intervals.",0.0002312929274645267,0,PASS
+DQ23,Logistics,Negative end-to-end delivery interval,Invariant,Order,99441,0,0,Investigate any occurrence; no negative intervals in baseline.,0.0,0,PASS
+DQ24,Logistics,Delivered orders without delivery timestamp,Baseline,Delivered order,96478,8,8,Keep delivered status; exclude from dated delivery metrics.,8.292045855013578e-05,0,PASS
+DQ25,Logistics,Non-delivered orders with delivery timestamp,Baseline,Non-delivered order,2963,6,6,Retain raw timestamp; exclude from delivered-only duration metrics.,0.0020249746878164025,0,PASS
+DQ26,Geolocation,Customer records missing coordinates,Baseline,Customer record,99441,279,279,Keep dimension row; coordinate-based analysis requires both coordinates.,0.0028056837722870848,0,PASS
+DQ27,Geolocation,Customer coordinates outside approximate Brazil bounds,Invariant,Customer record,99441,0,0,Investigate enrichment output; bounding box is approximate.,0.0,0,PASS
+DQ28,Geolocation,Seller records missing coordinates,Baseline,Seller,3095,7,7,Keep dimension row; coordinate-based analysis requires both coordinates.,0.002261712439418417,0,PASS
+DQ29,Geolocation,Seller coordinates outside approximate Brazil bounds,Invariant,Seller,3095,0,0,Investigate enrichment output; bounding box is approximate.,0.0,0,PASS
+DQ30,Products,Unknown product category,Baseline,Product,32951,610,610,Keep products; explicit unknown category.,0.018512336499651,0,PASS
+DQ31,Products,"Missing name, description and photo metadata together",Baseline,Product,32951,610,610,Preserve missing attributes; no imputation.,0.018512336499651,0,PASS
+DQ32,Products,Missing product weight after cleaning,Baseline,Product,32951,6,6,Two source nulls plus four invalid zero weights converted to null.,0.0001820885557342721,0,PASS
+DQ33,Products,Zero product weight after cleaning,Invariant,Product,32951,0,0,Zero weight should be null after Power Query cleaning.,0.0,0,PASS
+DQ34,Products,Negative product weight,Invariant,Product,32951,0,0,Investigate any occurrence.,0.0,0,PASS
+DQ35,Products,Missing English category translation,Invariant,Product,32951,0,0,Translation coverage expected to be complete.,0.0,0,PASS
+DQ36,Reviews,Missing or out-of-range review score,Invariant,Review,99224,0,0,Investigate invalid ratings; do not treat missing comments as invalid ratings.,0.0,0,PASS

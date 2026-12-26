@@ -1,0 +1,84 @@
+// Home table: M04 - Customer Behavior
+// 8 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+TotalCustomers =
+    COUNTROWS(
+        SUMMARIZE(
+            FactOrders,
+            DimCustomers[customer_unique_id]
+        )
+    )
+
+AverageRevenuePerCustomer =
+    DIVIDE(
+        [TotalSales],
+        [TotalCustomers]
+    )
+
+AverageOrdersPerCustomer =
+    DIVIDE(
+        [TotalOrders],
+        [TotalCustomers]
+    )
+
+AverageItemsPerCustomer =
+    DIVIDE(
+        [TotalItemsOrdered],
+        [TotalCustomers]
+    )
+
+NewCustomers =
+    VAR SelectedDates =
+        VALUES(DimDate[Date])
+
+    VAR CustomersInScope =
+        SUMMARIZE(
+            FactOrders,
+            DimCustomers[customer_unique_id]
+        )
+
+    RETURN
+        COUNTROWS(
+            FILTER(
+                CustomersInScope,
+                VAR FirstPurchase =
+                    CALCULATE(
+                        MIN(FactOrders[PurchaseDate]),
+                        REMOVEFILTERS(DimDate)
+                    )
+                RETURN
+                    FirstPurchase IN SelectedDates
+            )
+        )
+
+ReturningCustomers =
+    [TotalCustomers] - [NewCustomers]
+
+RepeatCustomers =
+    VAR CustomersInScope =
+        SUMMARIZE(
+            FactOrders,
+            DimCustomers[customer_unique_id]
+        )
+
+    VAR CustomerOrders =
+        ADDCOLUMNS(
+            CustomersInScope,
+            "@OrderCount",
+            CALCULATE([TotalOrders])
+        )
+
+    RETURN
+        COUNTROWS(
+            FILTER(
+                CustomerOrders,
+                [@OrderCount] > 1
+            )
+        )
+
+RepeatPurchaseRate =
+    DIVIDE(
+        [RepeatCustomers],
+        [TotalCustomers]
+    )

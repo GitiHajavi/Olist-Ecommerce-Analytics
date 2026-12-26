@@ -1,0 +1,367 @@
+
+EVALUATE
+
+VAR ProductCategory = "health_beauty"
+
+VAR ProductScope =
+    FILTER(
+        ALL(DimProducts[product_category_name_english]),
+        DimProducts[product_category_name_english] = ProductCategory
+    )
+
+VAR SelectedSeller =
+    MINX(
+        FILTER(
+            ALL(FactOrderItems),
+            NOT ISBLANK(FactOrderItems[seller_id])
+        ),
+        FactOrderItems[seller_id]
+    )
+
+VAR SellerScope =
+    FILTER(
+        ALL(DimSellers[seller_id]),
+        DimSellers[seller_id] = SelectedSeller
+    )
+
+VAR ProductOrderIDs =
+    CALCULATETABLE(
+        VALUES(FactOrderItems[order_id]),
+        ProductScope
+    )
+
+VAR SellerOrderIDs =
+    CALCULATETABLE(
+        VALUES(FactOrderItems[order_id]),
+        SellerScope
+    )
+
+VAR ProductOrderScope =
+    TREATAS(
+        ProductOrderIDs,
+        FactOrders[order_id]
+    )
+
+VAR SellerOrderScope =
+    TREATAS(
+        SellerOrderIDs,
+        FactOrders[order_id]
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - Product TotalOrders",
+            "Current",
+                CALCULATE([TotalOrders], ProductScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalOrders],
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "02 - Product TotalPayments",
+            "Current",
+                CALCULATE([TotalPayments], ProductScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalPayments],
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "03 - Product TotalReviews",
+            "Current",
+                CALCULATE([TotalReviews], ProductScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalReviews],
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "04 - Product AOV",
+            "Current",
+                CALCULATE(
+                    [pAverageOrderValue],
+                    ProductScope
+                ),
+            "Candidate",
+                DIVIDE(
+                    CALCULATE([TotalSales], ProductScope),
+                    COUNTROWS(ProductOrderIDs)
+                )
+        ),
+        ROW(
+            "Test", "05 - Product TotalCustomers",
+            "Current",
+                CALCULATE([TotalCustomers], ProductScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalCustomers],
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "06 - Product AverageReviewScore",
+            "Current",
+                CALCULATE(
+                    [AverageReviewScore],
+                    ProductScope
+                ),
+            "Candidate",
+                CALCULATE(
+                    [AverageReviewScore],
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "07 - Product OrderDeliveryRate",
+            "Current",
+                CALCULATE(
+                    [OrderDeliveryRate],
+                    ProductScope
+                ),
+            "Candidate",
+                CALCULATE(
+                    [OrderDeliveryRate],
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "08 - Product OrdersWithoutItems",
+            "Current",
+                CALCULATE(
+                    [OrdersWithoutItems],
+                    ProductScope
+                ),
+            "Candidate",
+                CALCULATE(
+                    [OrdersWithoutItems],
+                    ProductScope,
+                    ProductOrderScope
+                )
+        ),
+        ROW(
+            "Test", "09 - Seller TotalOrders",
+            "Current",
+                CALCULATE([TotalOrders], SellerScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalOrders],
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "10 - Seller TotalPayments",
+            "Current",
+                CALCULATE([TotalPayments], SellerScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalPayments],
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "11 - Seller TotalReviews",
+            "Current",
+                CALCULATE([TotalReviews], SellerScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalReviews],
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "12 - Seller AOV",
+            "Current",
+                CALCULATE(
+                    [pAverageOrderValue],
+                    SellerScope
+                ),
+            "Candidate",
+                DIVIDE(
+                    CALCULATE([TotalSales], SellerScope),
+                    COUNTROWS(SellerOrderIDs)
+                )
+        ),
+        ROW(
+            "Test", "13 - Seller TotalCustomers",
+            "Current",
+                CALCULATE([TotalCustomers], SellerScope),
+            "Candidate",
+                CALCULATE(
+                    [TotalCustomers],
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "14 - Seller AverageReviewScore",
+            "Current",
+                CALCULATE(
+                    [AverageReviewScore],
+                    SellerScope
+                ),
+            "Candidate",
+                CALCULATE(
+                    [AverageReviewScore],
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "15 - Seller OrderDeliveryRate",
+            "Current",
+                CALCULATE(
+                    [OrderDeliveryRate],
+                    SellerScope
+                ),
+            "Candidate",
+                CALCULATE(
+                    [OrderDeliveryRate],
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "16 - Seller OrdersWithoutItems",
+            "Current",
+                CALCULATE(
+                    [OrdersWithoutItems],
+                    SellerScope
+                ),
+            "Candidate",
+                CALCULATE(
+                    [OrdersWithoutItems],
+                    SellerScope,
+                    SellerOrderScope
+                )
+        ),
+        ROW(
+            "Test", "17 - DeliveredOrders under Canceled Filter",
+            "Current",
+                CALCULATE(
+                    [DeliveredOrders],
+                    FactOrders[order_status] = "canceled"
+                ),
+            "Candidate",
+                CALCULATE(
+                    CALCULATE(
+                        [TotalOrders],
+                        KEEPFILTERS(
+                            FactOrders[order_status] = "delivered"
+                        )
+                    ),
+                    FactOrders[order_status] = "canceled"
+                ) + 0
+        ),
+        ROW(
+            "Test", "18 - CanceledOrders under Delivered Filter",
+            "Current",
+                CALCULATE(
+                    [CanceledOrders],
+                    FactOrders[order_status] = "delivered"
+                ),
+            "Candidate",
+                CALCULATE(
+                    CALCULATE(
+                        [TotalOrders],
+                        KEEPFILTERS(
+                            FactOrders[order_status] = "canceled"
+                        )
+                    ),
+                    FactOrders[order_status] = "delivered"
+                ) + 0
+        ),
+        ROW(
+            "Test", "19 - NegativeReviewRate under Score 5",
+            "Current",
+                CALCULATE(
+                    [NegativeReviewRate],
+                    FactReviews[review_score] = 5
+                ),
+            "Candidate",
+                CALCULATE(
+                    DIVIDE(
+                        COALESCE(
+                            CALCULATE(
+                                [TotalReviews],
+                                KEEPFILTERS(
+                                    FactReviews[review_score] IN {1, 2}
+                                )
+                            ),
+                            0
+                        ),
+                        [TotalReviews]
+                    ),
+                    FactReviews[review_score] = 5
+                )
+        ),
+        ROW(
+            "Test", "20 - PositiveReviewRate under Score 1",
+            "Current",
+                CALCULATE(
+                    [PositiveReviewRate],
+                    FactReviews[review_score] = 1
+                ),
+            "Candidate",
+                CALCULATE(
+                    DIVIDE(
+                        COALESCE(
+                            CALCULATE(
+                                [TotalReviews],
+                                KEEPFILTERS(
+                                    FactReviews[review_score] IN {4, 5}
+                                )
+                            ),
+                            0
+                        ),
+                        [TotalReviews]
+                    ),
+                    FactReviews[review_score] = 1
+                )
+        ),
+        ROW(
+            "Test", "21 - NeutralReviewRate under Score 5",
+            "Current",
+                CALCULATE(
+                    [NeutralReviewRate],
+                    FactReviews[review_score] = 5
+                ),
+            "Candidate",
+                CALCULATE(
+                    DIVIDE(
+                        COALESCE(
+                            CALCULATE(
+                                [TotalReviews],
+                                KEEPFILTERS(
+                                    FactReviews[review_score] = 3
+                                )
+                            ),
+                            0
+                        ),
+                        [TotalReviews]
+                    ),
+                    FactReviews[review_score] = 5
+                )
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "AbsoluteImpact", [Candidate] - [Current],
+        "RelativeImpactPct",
+            DIVIDE(
+                [Candidate] - [Current],
+                [Current]
+            ),
+        "Status",
+            IF(
+                ISBLANK([Candidate]) <> ISBLANK([Current])
+                    || ABS([Candidate] - [Current]) > 0.000001,
+                "CHANGED",
+                "UNCHANGED"
+            )
+    )
+
+ORDER BY [Test]

@@ -1,0 +1,11 @@
+Workload,Scope,Cache,Runs,MeanTotalMs,MedianTotalMs,SampleStdDevTotalMs,MinTotalMs,MaxTotalMs,MeanSEMs,MeanFEMs,SampleStdDevSEMs,MeanSEQueryCount,MeanCacheMatches
+W01,Overall KPI calculations,Cold,5,1023.20,1083.00,308.54,500,1290,626.60,396.60,204.96,18.00,2.00
+W01,Overall KPI calculations,Warm,5,403.80,400.00,11.50,390,420,183.80,220.00,8.47,18.00,15.00
+W02,Product category analysis,Cold,5,36.60,34.00,7.02,29,47,26.00,10.60,6.96,3.00,0.00
+W02,Product category analysis,Warm,5,8.00,7.00,3.00,4,11,0.80,7.20,1.30,3.00,3.00
+W03,Top 20 sellers,Cold,5,401.40,375.00,66.86,347,511,382.60,18.80,67.26,2.00,0.00
+W03,Top 20 sellers,Warm,5,453.60,453.00,49.33,380,511,436.60,17.00,45.72,2.00,1.00
+W04,State-level analysis,Cold,5,1506.80,1524.00,83.85,1381,1597,1292.00,214.80,67.73,26.00,0.00
+W04,State-level analysis,Warm,5,814.40,810.00,135.17,603,952,621.40,193.00,105.29,26.00,19.00
+W05,Daily time intelligence (May 2018),Cold,5,222.20,227.00,18.42,203,243,167.00,55.20,21.52,18.00,3.00
+W05,Daily time intelligence (May 2018),Warm,5,72.00,84.00,27.78,29,97,17.20,54.80,7.60,17.00,16.00

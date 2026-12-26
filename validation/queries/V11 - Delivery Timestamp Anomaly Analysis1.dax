@@ -1,0 +1,103 @@
+
+EVALUATE
+
+VAR OrderData =
+    ADDCOLUMNS(
+        FactOrders,
+        "@NegativeApproval",
+            INT(
+                NOT ISBLANK(FactOrders[order_approved_at])
+                    && FactOrders[order_approved_at]
+                        < FactOrders[order_purchase_timestamp]
+            ),
+        "@NegativeDispatch",
+            INT(
+                NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+                    && FactOrders[order_delivered_carrier_date]
+                        < FactOrders[order_purchase_timestamp]
+            ),
+        "@NegativeProcessing",
+            INT(
+                NOT ISBLANK(FactOrders[order_approved_at])
+                    && NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+                    && FactOrders[order_delivered_carrier_date]
+                        < FactOrders[order_approved_at]
+            ),
+        "@NegativeShipping",
+            INT(
+                NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+                    && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+                    && FactOrders[order_delivered_customer_date]
+                        < FactOrders[order_delivered_carrier_date]
+            ),
+        "@NegativeDelivery",
+            INT(
+                NOT ISBLANK(FactOrders[order_delivered_customer_date])
+                    && FactOrders[order_delivered_customer_date]
+                        < FactOrders[order_purchase_timestamp]
+            ),
+        "@MissingApproval",
+            INT(ISBLANK(FactOrders[order_approved_at])),
+        "@MissingCarrier",
+            INT(ISBLANK(FactOrders[order_delivered_carrier_date])),
+        "@MissingDelivery",
+            INT(ISBLANK(FactOrders[order_delivered_customer_date])),
+        "@MissingEstimatedDelivery",
+            INT(ISBLANK(FactOrders[EstimatedDeliveryDate]))
+    )
+
+VAR ClassifiedOrders =
+    ADDCOLUMNS(
+        OrderData,
+        "@AnyNegativeDuration",
+            INT(
+                [@NegativeApproval]
+                    + [@NegativeDispatch]
+                    + [@NegativeProcessing]
+                    + [@NegativeShipping]
+                    + [@NegativeDelivery] > 0
+            )
+    )
+
+VAR Results =
+    GROUPBY(
+        ClassifiedOrders,
+        FactOrders[order_status],
+        "TotalOrders",
+            COUNTX(
+                CURRENTGROUP(),
+                FactOrders[order_id]
+            ),
+        "NegativeApproval",
+            SUMX(CURRENTGROUP(), [@NegativeApproval]),
+        "NegativeDispatch",
+            SUMX(CURRENTGROUP(), [@NegativeDispatch]),
+        "NegativeProcessing",
+            SUMX(CURRENTGROUP(), [@NegativeProcessing]),
+        "NegativeShipping",
+            SUMX(CURRENTGROUP(), [@NegativeShipping]),
+        "NegativeDelivery",
+            SUMX(CURRENTGROUP(), [@NegativeDelivery]),
+        "OrdersWithNegativeDurations",
+            SUMX(CURRENTGROUP(), [@AnyNegativeDuration]),
+        "MissingApproval",
+            SUMX(CURRENTGROUP(), [@MissingApproval]),
+        "MissingCarrier",
+            SUMX(CURRENTGROUP(), [@MissingCarrier]),
+        "MissingDelivery",
+            SUMX(CURRENTGROUP(), [@MissingDelivery]),
+        "MissingEstimatedDelivery",
+            SUMX(CURRENTGROUP(), [@MissingEstimatedDelivery])
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "AnomalyRate",
+            DIVIDE(
+                [OrdersWithNegativeDurations],
+                [TotalOrders]
+            )
+    )
+
+ORDER BY FactOrders[order_status]

@@ -1,0 +1,165 @@
+
+EVALUATE
+
+VAR DispatchData =
+    ADDCOLUMNS(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+        ),
+        "@Duration",
+            CONVERT(
+                FactOrders[order_delivered_carrier_date]
+                    - FactOrders[order_purchase_timestamp],
+                DOUBLE
+            )
+    )
+
+VAR ProcessingData =
+    ADDCOLUMNS(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(FactOrders[order_approved_at])
+                && NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+        ),
+        "@Duration",
+            CONVERT(
+                FactOrders[order_delivered_carrier_date]
+                    - FactOrders[order_approved_at],
+                DOUBLE
+            )
+    )
+
+VAR ShippingData =
+    ADDCOLUMNS(
+        FILTER(
+            FactOrders,
+            NOT ISBLANK(FactOrders[order_delivered_carrier_date])
+                && NOT ISBLANK(FactOrders[order_delivered_customer_date])
+        ),
+        "@Duration",
+            CONVERT(
+                FactOrders[order_delivered_customer_date]
+                    - FactOrders[order_delivered_carrier_date],
+                DOUBLE
+            )
+    )
+
+VAR ValidDispatch =
+    FILTER(DispatchData, [@Duration] >= 0)
+
+VAR ValidProcessing =
+    FILTER(ProcessingData, [@Duration] >= 0)
+
+VAR ValidShipping =
+    FILTER(ShippingData, [@Duration] >= 0)
+
+VAR InvalidDispatch =
+    FILTER(DispatchData, [@Duration] < 0)
+
+VAR InvalidProcessing =
+    FILTER(ProcessingData, [@Duration] < 0)
+
+VAR InvalidShipping =
+    FILTER(ShippingData, [@Duration] < 0)
+
+VAR Results =
+    UNION(
+        ROW(
+            "Measure", "AverageDispatchDays",
+            "OriginalSampleSize", COUNTROWS(DispatchData),
+            "ValidSampleSize", COUNTROWS(ValidDispatch),
+            "ExcludedRecords", COUNTROWS(InvalidDispatch),
+            "CurrentAverage", [AverageDispatchDays],
+            "CorrectedAverage",
+                AVERAGEX(ValidDispatch, [@Duration]),
+            "NegativeAverage",
+                AVERAGEX(InvalidDispatch, [@Duration]),
+            "MinimumDuration",
+                MINX(DispatchData, [@Duration]),
+            "MaximumDuration",
+                MAXX(DispatchData, [@Duration]),
+            "CorrectedMedian",
+                MEDIANX(
+                    ValidDispatch,
+                    CONVERT([@Duration], DOUBLE)
+                ),
+            "CorrectedP90",
+                PERCENTILEX.INC(
+                    ValidDispatch,
+                    CONVERT([@Duration], DOUBLE),
+                    0.9
+                )
+        ),
+        ROW(
+            "Measure", "AverageProcessingDays",
+            "OriginalSampleSize", COUNTROWS(ProcessingData),
+            "ValidSampleSize", COUNTROWS(ValidProcessing),
+            "ExcludedRecords", COUNTROWS(InvalidProcessing),
+            "CurrentAverage", [AverageProcessingDays],
+            "CorrectedAverage",
+                AVERAGEX(ValidProcessing, [@Duration]),
+            "NegativeAverage",
+                AVERAGEX(InvalidProcessing, [@Duration]),
+            "MinimumDuration",
+                MINX(ProcessingData, [@Duration]),
+            "MaximumDuration",
+                MAXX(ProcessingData, [@Duration]),
+            "CorrectedMedian",
+                MEDIANX(
+                    ValidProcessing,
+                    CONVERT([@Duration], DOUBLE)
+                ),
+            "CorrectedP90",
+                PERCENTILEX.INC(
+                    ValidProcessing,
+                    CONVERT([@Duration], DOUBLE),
+                    0.9
+                )
+        ),
+        ROW(
+            "Measure", "AverageShippingDays",
+            "OriginalSampleSize", COUNTROWS(ShippingData),
+            "ValidSampleSize", COUNTROWS(ValidShipping),
+            "ExcludedRecords", COUNTROWS(InvalidShipping),
+            "CurrentAverage", [AverageShippingDays],
+            "CorrectedAverage",
+                AVERAGEX(ValidShipping, [@Duration]),
+            "NegativeAverage",
+                AVERAGEX(InvalidShipping, [@Duration]),
+            "MinimumDuration",
+                MINX(ShippingData, [@Duration]),
+            "MaximumDuration",
+                MAXX(ShippingData, [@Duration]),
+            "CorrectedMedian",
+                MEDIANX(
+                    ValidShipping,
+                    CONVERT([@Duration], DOUBLE)
+                ),
+            "CorrectedP90",
+                PERCENTILEX.INC(
+                    ValidShipping,
+                    CONVERT([@Duration], DOUBLE),
+                    0.9
+                )
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "ExcludedRecordsPct",
+            DIVIDE(
+                [ExcludedRecords],
+                [OriginalSampleSize]
+            ),
+        "AbsoluteImpactDays",
+            [CorrectedAverage] - [CurrentAverage],
+        "RelativeImpactPct",
+            DIVIDE(
+                [CorrectedAverage] - [CurrentAverage],
+                [CurrentAverage]
+            )
+    )
+
+ORDER BY [Measure]

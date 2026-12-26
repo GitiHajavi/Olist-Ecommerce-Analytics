@@ -1,0 +1,21 @@
+// Home table: M07 - KPI Validation
+// 6 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+OrdersWithItems =
+    DISTINCTCOUNT(FactOrderItems[order_id])
+
+OrdersWithoutItems =
+    [TotalOrders] - [OrdersWithItems]
+
+OrdersWithPayments =
+    DISTINCTCOUNT(FactPayments[order_id])
+
+OrdersWithoutPayments =
+    [TotalOrders] - [OrdersWithPayments]
+
+OrdersWithReviews =
+    DISTINCTCOUNT(FactReviews[order_id])
+
+OrdersWithoutReviews =
+    [TotalOrders] - [OrdersWithReviews]

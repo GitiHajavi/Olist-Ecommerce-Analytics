@@ -1,0 +1,124 @@
+// Calculated table: create with New table.
+// Create the date relationships before adding IsSalesTrendEligibleMonth.
+
+DimDate =
+    VAR MinDate =
+        MINX(
+            {
+                MIN(FactOrders[PurchaseDate]),
+                MIN(FactOrders[ApprovalDate]),
+                MIN(FactOrders[CarrierDate]),
+                MIN(FactOrders[DeliveryDate]),
+                MIN(FactOrders[EstimatedDeliveryDate])
+            },
+            [Value]
+        )
+
+    VAR MaxDate =
+        MAXX(
+            {
+                MAX(FactOrders[PurchaseDate]),
+                MAX(FactOrders[ApprovalDate]),
+                MAX(FactOrders[CarrierDate]),
+                MAX(FactOrders[DeliveryDate]),
+                MAX(FactOrders[EstimatedDeliveryDate])
+            },
+            [Value]
+        )
+
+    VAR StartDate =
+        DATE(YEAR(MinDate), 1, 1)
+
+    VAR FinishDate =
+        DATE(YEAR(MaxDate), 12, 31)
+
+    RETURN
+        CALENDAR(StartDate, FinishDate)
+
+// Calculated columns: create individually with New column in DimDate.
+
+Year =
+    YEAR(DimDate[Date])
+
+MonthNumber =
+    MONTH(DimDate[Date])
+
+MonthName =
+    FORMAT(DimDate[Date],"mmmm")
+
+QuarterNumber =
+    QUARTER(DimDate[Date])
+
+QuarterName =
+    CONCATENATE("Q",DimDate[QuarterNumber])
+
+YearMonthSort =
+    DimDate[Year]*100+DimDate[MonthNumber]
+
+YearMonth =
+    FORMAT(DimDate[Date],"yyyy-mm")
+
+DayOfMonth =
+    DAY(DimDate[Date])
+
+DayOfWeekNumber =
+    WEEKDAY(DimDate[Date],2)
+
+DayOfWeekName =
+    FORMAT(DimDate[Date],"dddd")
+
+WeekNumber =
+    WEEKNUM(DimDate[Date],21)
+
+ISOYear =
+    YEAR(DimDate[Date]+4-DimDate[DayOfWeekNumber])
+
+ISOYearWeekSort =
+    DimDate[ISOYear]*100+DimDate[WeekNumber]
+
+ISOYearWeek =
+    "W"&FORMAT(DimDate[WeekNumber],"00")&"-"&DimDate[ISOYear]
+
+IsWeekend =
+    DimDate[DayOfWeekNumber] >= 6
+
+IsSalesTrendEligibleMonth =
+    VAR CurrentDate =
+        DimDate[Date]
+
+    VAR MonthStart =
+        DATE(
+            YEAR(CurrentDate),
+            MONTH(CurrentDate),
+            1
+        )
+
+    VAR MonthEnd =
+        EOMONTH(CurrentDate, 0)
+
+    VAR CalendarDays =
+        DAY(MonthEnd)
+
+    VAR ActiveSalesDays =
+        COUNTROWS(
+            FILTER(
+                CALENDAR(MonthStart, MonthEnd),
+                VAR EvaluationDate = [Date]
+                RETURN
+                    CALCULATE(
+                        COUNTROWS(FactOrderItems),
+                        REMOVEFILTERS(DimDate),
+                        DimDate[Date] = EvaluationDate
+                    ) > 0
+            )
+        )
+
+    RETURN
+        ActiveSalesDays = CalendarDays
+
+YearMonthShort =
+    FORMAT(
+        DimDate[Date],
+        "MMM yy",
+        "en-US"
+    )

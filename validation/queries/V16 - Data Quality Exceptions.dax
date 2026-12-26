@@ -1,0 +1,433 @@
+// Data Quality Exceptions
+// Full-dataset snapshot. No model changes are required.
+// PASS means the observed count agrees with the reference or invariant.
+// A nonzero baseline is a documented exception, not evidence of clean data.
+// Rows may overlap; never sum their counts or rates.
+// Expected counts are independently derived from the source CSVs and the saved M rules.
+// Review scores and amounts use their original business-table grain.
+EVALUATE
+VAR OrderCount = COUNTROWS(FactOrders)
+VAR ItemCount = COUNTROWS(FactOrderItems)
+VAR PaymentCount = COUNTROWS(FactPayments)
+VAR ReviewCount = COUNTROWS(FactReviews)
+VAR CustomerCount = COUNTROWS(DimCustomers)
+VAR SellerCount = COUNTROWS(DimSellers)
+VAR ProductCount = COUNTROWS(DimProducts)
+VAR DeliveredCount = COUNTROWS(FILTER(FactOrders, FactOrders[order_status] = "delivered"))
+VAR NonDeliveredCount = OrderCount - DeliveredCount
+VAR CreditCardCount = COUNTROWS(FILTER(FactPayments, FactPayments[payment_type] = "credit_card"))
+VAR Reconciliation =
+    ADDCOLUMNS(
+        DISTINCT(FactOrders[order_id]),
+        "@Difference",
+            COALESCE(CALCULATE(SUM(FactPayments[payment_value])), 0)
+                - COALESCE(CALCULATE(SUM(FactOrderItems[price])), 0)
+                - COALESCE(CALCULATE(SUM(FactOrderItems[freight_value])), 0)
+    )
+VAR Checks =
+    UNION(
+        ROW(
+            "TestID", "DQ01",
+            "Area", "Record coverage",
+            "Exception", "Orders without items",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 775,
+            "Actual", COALESCE(COUNTROWS(EXCEPT(DISTINCT(FactOrders[order_id]), DISTINCT(FactOrderItems[order_id]))), 0),
+            "Treatment", "Keep orders; report missing child records separately."
+        ),
+        ROW(
+            "TestID", "DQ02",
+            "Area", "Record coverage",
+            "Exception", "Orders without payments",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 1,
+            "Actual", COALESCE(COUNTROWS(EXCEPT(DISTINCT(FactOrders[order_id]), DISTINCT(FactPayments[order_id]))), 0),
+            "Treatment", "Keep orders; report missing child records separately."
+        ),
+        ROW(
+            "TestID", "DQ03",
+            "Area", "Record coverage",
+            "Exception", "Orders without reviews",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 768,
+            "Actual", COALESCE(COUNTROWS(EXCEPT(DISTINCT(FactOrders[order_id]), DISTINCT(FactReviews[order_id]))), 0),
+            "Treatment", "Keep orders; report missing child records separately."
+        ),
+        ROW(
+            "TestID", "DQ04",
+            "Area", "Finance",
+            "Exception", "Orders with absolute discrepancy > BRL 0.01",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 1076,
+            "Actual", COALESCE(COUNTROWS(FILTER(Reconciliation, ABS([@Difference]) > 0.01)), 0),
+            "Treatment", "Keep source amounts; reconcile at order grain."
+        ),
+        ROW(
+            "TestID", "DQ05",
+            "Area", "Finance",
+            "Exception", "Positive discrepancies > BRL 0.01",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 1036,
+            "Actual", COALESCE(COUNTROWS(FILTER(Reconciliation, [@Difference] > 0.01)), 0),
+            "Treatment", "Investigate payment excess; do not infer profit."
+        ),
+        ROW(
+            "TestID", "DQ06",
+            "Area", "Finance",
+            "Exception", "Negative discrepancies < -BRL 0.01",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 40,
+            "Actual", COALESCE(COUNTROWS(FILTER(Reconciliation, [@Difference] < -0.01)), 0),
+            "Treatment", "Investigate payment shortfall; do not impute."
+        ),
+        ROW(
+            "TestID", "DQ07",
+            "Area", "Finance",
+            "Exception", "Negative item prices",
+            "CheckType", "Invariant",
+            "Grain", "Item",
+            "Population", ItemCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrderItems, NOT ISBLANK(FactOrderItems[price]) && FactOrderItems[price] < 0)), 0),
+            "Treatment", "Investigate any occurrence; no negative values in baseline."
+        ),
+        ROW(
+            "TestID", "DQ08",
+            "Area", "Finance",
+            "Exception", "Negative freight values",
+            "CheckType", "Invariant",
+            "Grain", "Item",
+            "Population", ItemCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrderItems, NOT ISBLANK(FactOrderItems[freight_value]) && FactOrderItems[freight_value] < 0)), 0),
+            "Treatment", "Investigate any occurrence; no negative values in baseline."
+        ),
+        ROW(
+            "TestID", "DQ09",
+            "Area", "Finance",
+            "Exception", "Negative payment values",
+            "CheckType", "Invariant",
+            "Grain", "Payment",
+            "Population", PaymentCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactPayments, NOT ISBLANK(FactPayments[payment_value]) && FactPayments[payment_value] < 0)), 0),
+            "Treatment", "Investigate any occurrence; no negative values in baseline."
+        ),
+        ROW(
+            "TestID", "DQ10",
+            "Area", "Payments",
+            "Exception", "Zero-value payment records",
+            "CheckType", "Baseline",
+            "Grain", "Payment",
+            "Population", PaymentCount,
+            "Expected", 9,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactPayments, FactPayments[payment_value] == 0)), 0),
+            "Treatment", "Keep zero-value records; distinguish from missing payments."
+        ),
+        ROW(
+            "TestID", "DQ11",
+            "Area", "Payments",
+            "Exception", "Credit card records with zero installments",
+            "CheckType", "Baseline",
+            "Grain", "Credit card payment",
+            "Population", CreditCardCount,
+            "Expected", 2,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactPayments, FactPayments[payment_type] = "credit_card" && FactPayments[payment_installments] == 0)), 0),
+            "Treatment", "Retain and flag; do not invent installment counts."
+        ),
+        ROW(
+            "TestID", "DQ12",
+            "Area", "Payments",
+            "Exception", "Negative installment counts",
+            "CheckType", "Invariant",
+            "Grain", "Payment",
+            "Population", PaymentCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactPayments, NOT ISBLANK(FactPayments[payment_installments]) && FactPayments[payment_installments] < 0)), 0),
+            "Treatment", "Investigate any occurrence."
+        ),
+        ROW(
+            "TestID", "DQ13",
+            "Area", "Payments",
+            "Exception", "Missing payment amounts",
+            "CheckType", "Invariant",
+            "Grain", "Payment",
+            "Population", PaymentCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactPayments, ISBLANK(FactPayments[payment_value]))), 0),
+            "Treatment", "Investigate any occurrence; blanks are not zero."
+        ),
+        ROW(
+            "TestID", "DQ14",
+            "Area", "Logistics",
+            "Exception", "Missing purchase timestamps",
+            "CheckType", "Invariant",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, ISBLANK(FactOrders[order_purchase_timestamp]))), 0),
+            "Treatment", "Keep order; exclude from affected time calculation where required."
+        ),
+        ROW(
+            "TestID", "DQ15",
+            "Area", "Logistics",
+            "Exception", "Missing approval timestamps",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 160,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, ISBLANK(FactOrders[order_approved_at]))), 0),
+            "Treatment", "Keep order; exclude from affected time calculation where required."
+        ),
+        ROW(
+            "TestID", "DQ16",
+            "Area", "Logistics",
+            "Exception", "Missing carrier timestamps",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 1783,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, ISBLANK(FactOrders[order_delivered_carrier_date]))), 0),
+            "Treatment", "Keep order; exclude from affected time calculation where required."
+        ),
+        ROW(
+            "TestID", "DQ17",
+            "Area", "Logistics",
+            "Exception", "Missing delivery timestamps",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 2965,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, ISBLANK(FactOrders[order_delivered_customer_date]))), 0),
+            "Treatment", "Keep order; exclude from affected time calculation where required."
+        ),
+        ROW(
+            "TestID", "DQ18",
+            "Area", "Logistics",
+            "Exception", "Missing estimated delivery timestamps",
+            "CheckType", "Invariant",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, ISBLANK(FactOrders[order_estimated_delivery_date]))), 0),
+            "Treatment", "Keep order; exclude from affected time calculation where required."
+        ),
+        ROW(
+            "TestID", "DQ19",
+            "Area", "Logistics",
+            "Exception", "Negative approval interval",
+            "CheckType", "Invariant",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, NOT ISBLANK(FactOrders[order_purchase_timestamp]) && NOT ISBLANK(FactOrders[order_approved_at]) && FactOrders[order_approved_at] < FactOrders[order_purchase_timestamp])), 0),
+            "Treatment", "Investigate any occurrence; no negative intervals in baseline."
+        ),
+        ROW(
+            "TestID", "DQ20",
+            "Area", "Logistics",
+            "Exception", "Negative dispatch interval",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 166,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, NOT ISBLANK(FactOrders[order_purchase_timestamp]) && NOT ISBLANK(FactOrders[order_delivered_carrier_date]) && FactOrders[order_delivered_carrier_date] < FactOrders[order_purchase_timestamp])), 0),
+            "Treatment", "Investigate chronology; dispatch, processing, shipping and delivered-duration measures exclude negative intervals."
+        ),
+        ROW(
+            "TestID", "DQ21",
+            "Area", "Logistics",
+            "Exception", "Negative processing interval",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 1359,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, NOT ISBLANK(FactOrders[order_approved_at]) && NOT ISBLANK(FactOrders[order_delivered_carrier_date]) && FactOrders[order_delivered_carrier_date] < FactOrders[order_approved_at])), 0),
+            "Treatment", "Investigate chronology; dispatch, processing, shipping and delivered-duration measures exclude negative intervals."
+        ),
+        ROW(
+            "TestID", "DQ22",
+            "Area", "Logistics",
+            "Exception", "Negative shipping interval",
+            "CheckType", "Baseline",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 23,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, NOT ISBLANK(FactOrders[order_delivered_carrier_date]) && NOT ISBLANK(FactOrders[order_delivered_customer_date]) && FactOrders[order_delivered_customer_date] < FactOrders[order_delivered_carrier_date])), 0),
+            "Treatment", "Investigate chronology; dispatch, processing, shipping and delivered-duration measures exclude negative intervals."
+        ),
+        ROW(
+            "TestID", "DQ23",
+            "Area", "Logistics",
+            "Exception", "Negative end-to-end delivery interval",
+            "CheckType", "Invariant",
+            "Grain", "Order",
+            "Population", OrderCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, NOT ISBLANK(FactOrders[order_purchase_timestamp]) && NOT ISBLANK(FactOrders[order_delivered_customer_date]) && FactOrders[order_delivered_customer_date] < FactOrders[order_purchase_timestamp])), 0),
+            "Treatment", "Investigate any occurrence; no negative intervals in baseline."
+        ),
+        ROW(
+            "TestID", "DQ24",
+            "Area", "Logistics",
+            "Exception", "Delivered orders without delivery timestamp",
+            "CheckType", "Baseline",
+            "Grain", "Delivered order",
+            "Population", DeliveredCount,
+            "Expected", 8,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, FactOrders[order_status] = "delivered" && ISBLANK(FactOrders[order_delivered_customer_date]))), 0),
+            "Treatment", "Keep delivered status; exclude from dated delivery metrics."
+        ),
+        ROW(
+            "TestID", "DQ25",
+            "Area", "Logistics",
+            "Exception", "Non-delivered orders with delivery timestamp",
+            "CheckType", "Baseline",
+            "Grain", "Non-delivered order",
+            "Population", NonDeliveredCount,
+            "Expected", 6,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactOrders, FactOrders[order_status] <> "delivered" && NOT ISBLANK(FactOrders[order_delivered_customer_date]))), 0),
+            "Treatment", "Retain raw timestamp; exclude from delivered-only duration metrics."
+        ),
+        ROW(
+            "TestID", "DQ26",
+            "Area", "Geolocation",
+            "Exception", "Customer records missing coordinates",
+            "CheckType", "Baseline",
+            "Grain", "Customer record",
+            "Population", CustomerCount,
+            "Expected", 279,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimCustomers, ISBLANK(DimCustomers[customer_latitude]) || ISBLANK(DimCustomers[customer_longitude]))), 0),
+            "Treatment", "Keep dimension row; coordinate-based analysis requires both coordinates."
+        ),
+        ROW(
+            "TestID", "DQ27",
+            "Area", "Geolocation",
+            "Exception", "Customer coordinates outside approximate Brazil bounds",
+            "CheckType", "Invariant",
+            "Grain", "Customer record",
+            "Population", CustomerCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimCustomers, NOT ISBLANK(DimCustomers[customer_latitude]) && NOT ISBLANK(DimCustomers[customer_longitude]) && (DimCustomers[customer_latitude] < -34 || DimCustomers[customer_latitude] > 6 || DimCustomers[customer_longitude] < -74 || DimCustomers[customer_longitude] > -28))), 0),
+            "Treatment", "Investigate enrichment output; bounding box is approximate."
+        ),
+        ROW(
+            "TestID", "DQ28",
+            "Area", "Geolocation",
+            "Exception", "Seller records missing coordinates",
+            "CheckType", "Baseline",
+            "Grain", "Seller",
+            "Population", SellerCount,
+            "Expected", 7,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimSellers, ISBLANK(DimSellers[seller_latitude]) || ISBLANK(DimSellers[seller_longitude]))), 0),
+            "Treatment", "Keep dimension row; coordinate-based analysis requires both coordinates."
+        ),
+        ROW(
+            "TestID", "DQ29",
+            "Area", "Geolocation",
+            "Exception", "Seller coordinates outside approximate Brazil bounds",
+            "CheckType", "Invariant",
+            "Grain", "Seller",
+            "Population", SellerCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimSellers, NOT ISBLANK(DimSellers[seller_latitude]) && NOT ISBLANK(DimSellers[seller_longitude]) && (DimSellers[seller_latitude] < -34 || DimSellers[seller_latitude] > 6 || DimSellers[seller_longitude] < -74 || DimSellers[seller_longitude] > -28))), 0),
+            "Treatment", "Investigate enrichment output; bounding box is approximate."
+        ),
+        ROW(
+            "TestID", "DQ30",
+            "Area", "Products",
+            "Exception", "Unknown product category",
+            "CheckType", "Baseline",
+            "Grain", "Product",
+            "Population", ProductCount,
+            "Expected", 610,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimProducts, DimProducts[product_category_name] = "unknown")), 0),
+            "Treatment", "Keep products; explicit unknown category."
+        ),
+        ROW(
+            "TestID", "DQ31",
+            "Area", "Products",
+            "Exception", "Missing name, description and photo metadata together",
+            "CheckType", "Baseline",
+            "Grain", "Product",
+            "Population", ProductCount,
+            "Expected", 610,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimProducts, ISBLANK(DimProducts[product_name_lenght]) && ISBLANK(DimProducts[product_description_lenght]) && ISBLANK(DimProducts[product_photos_qty]))), 0),
+            "Treatment", "Preserve missing attributes; no imputation."
+        ),
+        ROW(
+            "TestID", "DQ32",
+            "Area", "Products",
+            "Exception", "Missing product weight after cleaning",
+            "CheckType", "Baseline",
+            "Grain", "Product",
+            "Population", ProductCount,
+            "Expected", 6,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimProducts, ISBLANK(DimProducts[product_weight_g]))), 0),
+            "Treatment", "Two source nulls plus four invalid zero weights converted to null."
+        ),
+        ROW(
+            "TestID", "DQ33",
+            "Area", "Products",
+            "Exception", "Zero product weight after cleaning",
+            "CheckType", "Invariant",
+            "Grain", "Product",
+            "Population", ProductCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimProducts, DimProducts[product_weight_g] == 0)), 0),
+            "Treatment", "Zero weight should be null after Power Query cleaning."
+        ),
+        ROW(
+            "TestID", "DQ34",
+            "Area", "Products",
+            "Exception", "Negative product weight",
+            "CheckType", "Invariant",
+            "Grain", "Product",
+            "Population", ProductCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimProducts, NOT ISBLANK(DimProducts[product_weight_g]) && DimProducts[product_weight_g] < 0)), 0),
+            "Treatment", "Investigate any occurrence."
+        ),
+        ROW(
+            "TestID", "DQ35",
+            "Area", "Products",
+            "Exception", "Missing English category translation",
+            "CheckType", "Invariant",
+            "Grain", "Product",
+            "Population", ProductCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(DimProducts, ISBLANK(DimProducts[product_category_name_english]) || DimProducts[product_category_name_english] = "")), 0),
+            "Treatment", "Translation coverage expected to be complete."
+        ),
+        ROW(
+            "TestID", "DQ36",
+            "Area", "Reviews",
+            "Exception", "Missing or out-of-range review score",
+            "CheckType", "Invariant",
+            "Grain", "Review",
+            "Population", ReviewCount,
+            "Expected", 0,
+            "Actual", COALESCE(COUNTROWS(FILTER(FactReviews, ISBLANK(FactReviews[review_score]) || FactReviews[review_score] < 1 || FactReviews[review_score] > 5)), 0),
+            "Treatment", "Investigate invalid ratings; do not treat missing comments as invalid ratings."
+        )
+    )
+RETURN
+    ADDCOLUMNS(
+        Checks,
+        "ExceptionRate", DIVIDE([Actual], [Population]),
+        "Difference", [Actual] - [Expected],
+        "Status", IF(ISBLANK([Actual]) || ISBLANK([Population]) || [Population] <= 0, "FAIL", IF([Actual] = [Expected], "PASS", "FAIL"))
+    )
+ORDER BY [TestID]

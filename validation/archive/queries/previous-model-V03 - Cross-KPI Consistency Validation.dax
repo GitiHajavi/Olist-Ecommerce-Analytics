@@ -1,0 +1,303 @@
+
+EVALUATE
+
+VAR EligibleDeliveredOrders =
+    COUNTROWS(
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+                && NOT ISBLANK(FactOrders[DeliveryDate])
+                && NOT ISBLANK(FactOrders[EstimatedDeliveryDate])
+        )
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "Order Status Reconciliation",
+            "Expected", [TotalOrders],
+            "Actual",
+                [DeliveredOrders]
+                + [CanceledOrders]
+                + [UnavailableOrders]
+                + [PendingOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "OrderStatusShare Total",
+            "Expected", 1,
+            "Actual",
+                SUMX(
+                    VALUES(FactOrders[order_status]),
+                    CALCULATE([OrderStatusShare])
+                ),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "Order Items Coverage",
+            "Expected", [TotalOrders],
+            "Actual", [OrdersWithItems] + [OrdersWithoutItems],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "Payment Coverage",
+            "Expected", [TotalOrders],
+            "Actual", [OrdersWithPayments] + [OrdersWithoutPayments],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "Review Coverage",
+            "Expected", [TotalOrders],
+            "Actual", [OrdersWithReviews] + [OrdersWithoutReviews],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "Delivery Classification",
+            "Expected", EligibleDeliveredOrders,
+            "Actual", [DelayedOrders] + [OnTimeOrders],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "Delivery Rates Total",
+            "Expected", 1,
+            "Actual", [LateDeliveryRate] + [OnTimeDeliveryRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "Customer Classification",
+            "Expected", [TotalCustomers],
+            "Actual", [NewCustomers] + [ReturningCustomers],
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "Repeat Customers Out of Bounds",
+            "Expected", 0,
+            "Actual",
+                MAX(
+                    0,
+                    MAX(
+                        [RepeatCustomers] - [TotalCustomers],
+                        -[RepeatCustomers]
+                    )
+                ),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "Review Sentiment Rates Total",
+            "Expected", 1,
+            "Actual",
+                [NegativeReviewRate]
+                + [NeutralReviewRate]
+                + [PositiveReviewRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "ReviewScoreShare Total",
+            "Expected", 1,
+            "Actual",
+                SUMX(
+                    VALUES(FactReviews[review_score]),
+                    CALCULATE([ReviewScoreShare])
+                ),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "SalesShareByCategory Total",
+            "Expected", 1,
+            "Actual",
+                SUMX(
+                    VALUES(DimProducts[product_category_name_english]),
+                    CALCULATE([SalesShareByCategory])
+                ),
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "pAverageOrderValue",
+            "Expected", DIVIDE([TotalSales], [TotalOrders]),
+            "Actual", [pAverageOrderValue],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "DeliveredAOV",
+            "Expected", DIVIDE([DeliveredSales], [DeliveredOrders]),
+            "Actual", [DeliveredAOV],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "AverageItemsPerOrder",
+            "Expected", DIVIDE([TotalItemsOrdered], [TotalOrders]),
+            "Actual", [AverageItemsPerOrder],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "AverageSalesPerSeller",
+            "Expected", DIVIDE([TotalSales], [TotalActiveSellers]),
+            "Actual", [AverageSalesPerSeller],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "OrderDeliveryRate",
+            "Expected", DIVIDE([DeliveredOrders], [TotalOrders]),
+            "Actual", [OrderDeliveryRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "CancellationRate",
+            "Expected", DIVIDE([CanceledOrders], [TotalOrders]),
+            "Actual", [CancellationRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "UnavailableRate",
+            "Expected", DIVIDE([UnavailableOrders], [TotalOrders]),
+            "Actual", [UnavailableRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "PendingOrderRate",
+            "Expected", DIVIDE([PendingOrders], [TotalOrders]),
+            "Actual", [PendingOrderRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "LateDeliveryRate",
+            "Expected", DIVIDE([DelayedOrders], EligibleDeliveredOrders),
+            "Actual", [LateDeliveryRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "OnTimeDeliveryRate",
+            "Expected", DIVIDE([OnTimeOrders], EligibleDeliveredOrders),
+            "Actual", [OnTimeDeliveryRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "AverageFreightPerItem",
+            "Expected", DIVIDE([TotalFreight], [TotalItemsOrdered]),
+            "Actual", [AverageFreightPerItem],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "AverageFreightPerOrder",
+            "Expected", DIVIDE([TotalFreight], [OrdersWithItems]),
+            "Actual", [AverageFreightPerOrder],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "FreightToSalesRatio",
+            "Expected", DIVIDE([TotalFreight], [TotalSales]),
+            "Actual", [FreightToSalesRatio],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "RepeatPurchaseRate",
+            "Expected", DIVIDE([RepeatCustomers], [TotalCustomers]),
+            "Actual", [RepeatPurchaseRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "AverageItemsPerCustomer",
+            "Expected", DIVIDE([TotalItemsOrdered], [TotalCustomers]),
+            "Actual", [AverageItemsPerCustomer],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "AverageOrdersPerCustomer",
+            "Expected", DIVIDE([TotalOrders], [TotalCustomers]),
+            "Actual", [AverageOrdersPerCustomer],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "AverageRevenuePerCustomer",
+            "Expected", DIVIDE([TotalSales], [TotalCustomers]),
+            "Actual", [AverageRevenuePerCustomer],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "ReviewcoverageRate",
+            "Expected", DIVIDE([OrdersWithReviews], [TotalOrders]),
+            "Actual", [ReviewcoverageRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "NegativeReviewRate",
+            "Expected",
+                DIVIDE(
+                    COUNTROWS(
+                        FILTER(
+                            FactReviews,
+                            FactReviews[review_score] IN {1, 2}
+                        )
+                    ),
+                    COUNTROWS(FactReviews)
+                ),
+            "Actual", [NegativeReviewRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "NeutralReviewRate",
+            "Expected",
+                DIVIDE(
+                    COUNTROWS(
+                        FILTER(
+                            FactReviews,
+                            FactReviews[review_score] = 3
+                        )
+                    ),
+                    COUNTROWS(FactReviews)
+                ),
+            "Actual", [NeutralReviewRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "PositiveReviewRate",
+            "Expected",
+                DIVIDE(
+                    COUNTROWS(
+                        FILTER(
+                            FactReviews,
+                            FactReviews[review_score] IN {4, 5}
+                        )
+                    ),
+                    COUNTROWS(FactReviews)
+                ),
+            "Actual", [PositiveReviewRate],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "SatisfactionGap",
+            "Expected",
+                IF(
+                    NOT ISBLANK([AverageScoreOnTimeOrders])
+                        && NOT ISBLANK([AverageScoreDelayedOrders]),
+                    [AverageScoreOnTimeOrders]
+                        - [AverageScoreDelayedOrders]
+                ),
+            "Actual", [SatisfactionGap],
+            "Tolerance", 0.01
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference",
+            IF(
+                NOT ISBLANK([Expected])
+                    && NOT ISBLANK([Actual]),
+                [Actual] - [Expected]
+            ),
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Actual])
+                    && ISBLANK([Expected]), "REVIEW",
+                ISBLANK([Actual])
+                    || ISBLANK([Expected]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]

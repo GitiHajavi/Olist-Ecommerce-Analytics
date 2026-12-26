@@ -1,0 +1,148 @@
+// Home table: M06 - Time Intelligence
+// 19 model measures. Each assignment is a separate measure.
+// See README.md for usage.
+
+OrdersByApprovalDate =
+    CALCULATE(
+        [TotalOrders],
+        USERELATIONSHIP(
+            DimDate[Date],
+            FactOrders[ApprovalDate]
+        ),
+        KEEPFILTERS(
+            NOT ISBLANK(FactOrders[ApprovalDate])
+        )
+    )
+
+OrdersByCarrierDate =
+    CALCULATE(
+        [TotalOrders],
+        USERELATIONSHIP(
+            DimDate[Date],
+            FactOrders[CarrierDate]
+        ),
+        KEEPFILTERS(
+            NOT ISBLANK(FactOrders[CarrierDate])
+        )
+    )
+
+OrdersByDeliveryDate =
+    CALCULATE(
+        [TotalOrders],
+        USERELATIONSHIP(
+            DimDate[Date],
+            FactOrders[DeliveryDate]
+        ),
+        KEEPFILTERS(
+            NOT ISBLANK(FactOrders[DeliveryDate])
+        )
+    )
+
+OrdersByEstimatedDeliveryDate =
+    CALCULATE(
+        [TotalOrders],
+        USERELATIONSHIP(
+            DimDate[Date],
+            FactOrders[EstimatedDeliveryDate]
+        )
+    )
+
+OrdersMoMGrowth =
+    DIVIDE(
+        [TotalOrders] - [OrdersPreviousMonth],
+        [OrdersPreviousMonth]
+    )
+
+OrdersPreviousMonth =
+    CALCULATE(
+        [TotalOrders],
+        DATEADD(DimDate[Date], -1, MONTH)
+    )
+
+SalesMoMGrowth =
+    DIVIDE(
+        [TotalSales] - [SalesPreviousMonth],
+        [SalesPreviousMonth]
+    )
+
+SalesPreviousMonth =
+    CALCULATE(
+        [TotalSales],
+        DATEADD(DimDate[Date], -1, MONTH)
+    )
+
+SalesPreviousYear =
+    CALCULATE(
+        [TotalSales],
+        SAMEPERIODLASTYEAR(DimDate[Date])
+    )
+
+SalesYoYGrowth =
+    DIVIDE(
+        [TotalSales] - [SalesPreviousYear],
+        [SalesPreviousYear]
+    )
+
+OrdersMTD =
+    TOTALMTD(
+        [TotalOrders],
+        DimDate[Date]
+    )
+
+OrdersQTD =
+    TOTALQTD(
+        [TotalOrders],
+        DimDate[Date]
+    )
+
+OrdersYTD =
+    TOTALYTD(
+        [TotalOrders],
+        DimDate[Date]
+    )
+
+SalesMTD =
+    TOTALMTD(
+        [TotalSales],
+        DimDate[Date]
+    )
+
+SalesQTD =
+    TOTALQTD(
+        [TotalSales],
+        DimDate[Date]
+    )
+
+SalesYTD =
+    TOTALYTD(
+        [TotalSales],
+        DimDate[Date]
+    )
+
+AverageDailySalesRolling30Days =
+    DIVIDE(
+        [SalesRolling30Days],
+        30
+    )
+
+SalesRolling30Days =
+    CALCULATE(
+        [TotalSales],
+        DATESINPERIOD(
+            DimDate[Date],
+            MAX(DimDate[Date]),
+            -30,
+            DAY
+        )
+    )
+
+SalesRolling90Days =
+    CALCULATE(
+        [TotalSales],
+        DATESINPERIOD(
+            DimDate[Date],
+            MAX(DimDate[Date]),
+            -90,
+            DAY
+        )
+    )

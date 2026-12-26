@@ -1,0 +1,394 @@
+
+EVALUATE
+
+VAR RawSales =
+    SUM(FactOrderItems[price])
+
+VAR RawFreight =
+    SUM(FactOrderItems[freight_value])
+
+VAR RawPayments =
+    SUM(FactPayments[payment_value])
+
+VAR FinancialDifference =
+    RawPayments - RawSales - RawFreight
+
+VAR OrderReconciliation =
+    ADDCOLUMNS(
+        VALUES(FactOrders[order_id]),
+        "@Sales",
+            COALESCE(
+                CALCULATE(SUM(FactOrderItems[price])),
+                0
+            ),
+        "@Freight",
+            COALESCE(
+                CALCULATE(SUM(FactOrderItems[freight_value])),
+                0
+            ),
+        "@Payments",
+            COALESCE(
+                CALCULATE(SUM(FactPayments[payment_value])),
+                0
+            ),
+        "@ItemCount",
+            COALESCE(
+                CALCULATE(COUNTROWS(FactOrderItems)),
+                0
+            ),
+        "@PaymentCount",
+            COALESCE(
+                CALCULATE(COUNTROWS(FactPayments)),
+                0
+            )
+    )
+
+VAR ReconciliationDetails =
+    ADDCOLUMNS(
+        OrderReconciliation,
+        "@Difference",
+            [@Payments] - [@Sales] - [@Freight]
+    )
+
+VAR MatchedOrders =
+    FILTER(
+        ReconciliationDetails,
+        ABS([@Difference]) <= 0.01
+    )
+
+VAR DiscrepantOrders =
+    FILTER(
+        ReconciliationDetails,
+        ABS([@Difference]) > 0.01
+    )
+
+VAR PositiveDifferences =
+    FILTER(
+        ReconciliationDetails,
+        [@Difference] > 0.01
+    )
+
+VAR NegativeDifferences =
+    FILTER(
+        ReconciliationDetails,
+        [@Difference] < -0.01
+    )
+
+VAR DeliveredIDs =
+    SELECTCOLUMNS(
+        FILTER(
+            FactOrders,
+            FactOrders[order_status] = "delivered"
+        ),
+        "ID", FactOrders[order_id]
+    )
+
+VAR DirectDeliveredSales =
+    SUMX(
+        FILTER(
+            FactOrderItems,
+            FactOrderItems[order_id] IN DeliveredIDs
+        ),
+        FactOrderItems[price]
+    )
+
+VAR Results =
+    UNION(
+        ROW(
+            "Test", "01 - Total Sales",
+            "Expected", RawSales,
+            "Actual", [TotalSales],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "02 - Total Freight",
+            "Expected", RawFreight,
+            "Actual", [TotalFreight],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "03 - Total Payments",
+            "Expected", RawPayments,
+            "Actual", [TotalPayments],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "04 - Order-Level Sales Reconciliation",
+            "Expected", RawSales,
+            "Actual",
+                SUMX(
+                    OrderReconciliation,
+                    [@Sales]
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "05 - Order-Level Freight Reconciliation",
+            "Expected", RawFreight,
+            "Actual",
+                SUMX(
+                    OrderReconciliation,
+                    [@Freight]
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "06 - Order-Level Payment Reconciliation",
+            "Expected", RawPayments,
+            "Actual",
+                SUMX(
+                    OrderReconciliation,
+                    [@Payments]
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "07 - Order-Level Financial Difference",
+            "Expected", FinancialDifference,
+            "Actual",
+                SUMX(
+                    ReconciliationDetails,
+                    [@Difference]
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "08 - PaymentDiscrepancy",
+            "Expected", FinancialDifference,
+            "Actual", [PaymentDiscrepancy],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "09 - PaymentDiscrepancyPct",
+            "Expected",
+                DIVIDE(
+                    FinancialDifference,
+                    RawSales + RawFreight
+                ),
+            "Actual", [PaymentDiscrepancyPct],
+            "Tolerance", 0.0001
+        ),
+        ROW(
+            "Test", "10 - Financially Matched Orders",
+            "Expected", BLANK(),
+            "Actual", COUNTROWS(MatchedOrders) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "11 - Financially Discrepant Orders",
+            "Expected", BLANK(),
+            "Actual", COUNTROWS(DiscrepantOrders) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "12 - Financial Classification Completeness",
+            "Expected", [TotalOrders],
+            "Actual",
+                COUNTROWS(MatchedOrders)
+                    + COUNTROWS(DiscrepantOrders),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "13 - Orders with Positive Differences",
+            "Expected", BLANK(),
+            "Actual", COUNTROWS(PositiveDifferences) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "14 - Orders with Negative Differences",
+            "Expected", BLANK(),
+            "Actual", COUNTROWS(NegativeDifferences) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "15 - Total Positive Differences",
+            "Expected", BLANK(),
+            "Actual",
+                COALESCE(
+                    SUMX(
+                        PositiveDifferences,
+                        [@Difference]
+                    ),
+                    0
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "16 - Total Negative Differences",
+            "Expected", BLANK(),
+            "Actual",
+                COALESCE(
+                    SUMX(
+                        NegativeDifferences,
+                        [@Difference]
+                    ),
+                    0
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "17 - Differences Within Tolerance",
+            "Expected", BLANK(),
+            "Actual",
+                COALESCE(
+                    SUMX(
+                        MatchedOrders,
+                        [@Difference]
+                    ),
+                    0
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "18 - Absolute Financial Discrepancy",
+            "Expected", BLANK(),
+            "Actual",
+                SUMX(
+                    ReconciliationDetails,
+                    ABS([@Difference])
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "19 - Maximum Absolute Order Discrepancy",
+            "Expected", BLANK(),
+            "Actual",
+                MAXX(
+                    ReconciliationDetails,
+                    ABS([@Difference])
+                ),
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "20 - Orders Without Items",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        OrderReconciliation,
+                        [@ItemCount] = 0
+                    )
+                ) + 0,
+            "Actual", COALESCE([OrdersWithoutItems], 0),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "21 - Orders Without Payments",
+            "Expected",
+                COUNTROWS(
+                    FILTER(
+                        OrderReconciliation,
+                        [@PaymentCount] = 0
+                    )
+                ) + 0,
+            "Actual", COALESCE([OrdersWithoutPayments], 0),
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "22 - Payments Without Matching Orders",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactPayments[order_id]),
+                        DISTINCT(FactOrders[order_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "23 - Items Without Matching Orders",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    EXCEPT(
+                        DISTINCT(FactOrderItems[order_id]),
+                        DISTINCT(FactOrders[order_id])
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "24 - DeliveredSales",
+            "Expected", DirectDeliveredSales,
+            "Actual", [DeliveredSales],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "25 - DeliveredAOV",
+            "Expected",
+                DIVIDE(
+                    DirectDeliveredSales,
+                    COUNTROWS(DeliveredIDs)
+                ),
+            "Actual", [DeliveredAOV],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "26 - AverageOrderValue",
+            "Expected",
+                DIVIDE(
+                    RawSales,
+                    COUNTROWS(FactOrders)
+                ),
+            "Actual", [AverageOrderValue],
+            "Tolerance", 0.01
+        ),
+        ROW(
+            "Test", "27 - Negative Item Prices",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrderItems,
+                        FactOrderItems[price] < 0
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "28 - Negative Freight Values",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactOrderItems,
+                        FactOrderItems[freight_value] < 0
+                    )
+                ) + 0,
+            "Tolerance", 0
+        ),
+        ROW(
+            "Test", "29 - Negative Payment Values",
+            "Expected", 0,
+            "Actual",
+                COUNTROWS(
+                    FILTER(
+                        FactPayments,
+                        FactPayments[payment_value] < 0
+                    )
+                ) + 0,
+            "Tolerance", 0
+        )
+    )
+
+RETURN
+    ADDCOLUMNS(
+        Results,
+        "Difference",
+            IF(
+                NOT ISBLANK([Expected])
+                    && NOT ISBLANK([Actual]),
+                [Actual] - [Expected]
+            ),
+        "Status",
+            SWITCH(
+                TRUE(),
+                ISBLANK([Expected]), "INFO",
+                ISBLANK([Actual]), "FAIL",
+                ABS([Actual] - [Expected])
+                    <= [Tolerance], "PASS",
+                "FAIL"
+            )
+    )
+
+ORDER BY [Test]
